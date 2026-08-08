@@ -82,17 +82,25 @@ reinicia o "duerme" por inactividad (con SQLite en un archivo local sí
 pasaría). Al arrancar, el servidor crea las tablas solas si no existen y
 carga el menú la primera vez.
 
-## Ponerla online gratis (Neon + Render)
+## Ponerla online gratis (Supabase + Render)
 
 Esto son dos cuentas gratis, sin tarjeta, que tenés que crear vos — no hay
 forma de hacerlo por vos sin acceso a tu cuenta. Una vez creadas, tardás
 un par de minutos:
 
-1. **Base de datos (Neon):**
-   - Entrá a [neon.com](https://neon.com) → creá una cuenta gratis →
-     "New Project".
-   - Copiá el **Connection string** que te muestra (empieza con
-     `postgres://...`). Ese es tu `DATABASE_URL`.
+1. **Base de datos (Supabase):**
+   - Entrá a [supabase.com](https://supabase.com) → creá una cuenta gratis →
+     "New Project" (elegí una contraseña para la base y guardala).
+   - Andá a **Project Settings → Database → Connection string** y elegí el
+     modo **"Session pooler"** (no "Direct connection" ni "Transaction
+     pooler"). Es importante: la conexión "Direct connection" de Supabase
+     hoy es solo IPv6 y Render no soporta salida IPv6, así que con esa te
+     va a fallar la conexión. El "Session pooler" usa el mismo puerto
+     `5432` pero es compatible con IPv4 y sostiene una conexión dedicada,
+     que es justo lo que necesita esta app.
+   - Copiá esa cadena (`postgres://postgres.xxxx:...@aws-0-...pooler.supabase.com:5432/postgres`)
+     y reemplazá `[YOUR-PASSWORD]` por la contraseña que pusiste. Ese es tu
+     `DATABASE_URL`.
 
 2. **Hosting (Render):**
    - Entrá a [render.com](https://render.com) → creá una cuenta gratis.
@@ -100,14 +108,18 @@ un par de minutos:
      (`mgrolandi/yungassports`, rama con la app). Render va a detectar el
      archivo `render.yaml` que ya está en el repo.
    - Cuando te pida la variable `DATABASE_URL`, pegá la connection string
-     de Neon del paso 1.
+     de Supabase del paso 1.
    - Dale "Deploy". A los pocos minutos te da una URL pública
      (`https://cantina-xxxx.onrender.com`) — esa es la que usás en la
      cantina desde cualquier celu/tablet con internet.
 
-Nota: el plan free de Render "duerme" el servicio si pasa un rato sin uso
-y tarda unos segundos en despertar con la primera visita — normal en un
-hosting gratuito, no afecta los datos guardados.
+Notas:
+- El plan free de Render "duerme" el servicio a los 15 minutos sin uso; la
+  primera visita después de eso tarda 30-60 segundos en responder mientras
+  arranca de nuevo. No afecta los datos guardados.
+- El plan free de Supabase pausa el proyecto a los 7 días sin actividad.
+  Los datos no se borran, pero tardás ~30 segundos extra la primera vez
+  que se reactiva. Si la usás seguido no llega a pasar.
 
 ## Estructura
 
