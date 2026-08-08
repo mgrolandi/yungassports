@@ -1,0 +1,17 @@
+{
+  "name": "yungassports-cantina",
+  "version": "1.0.0",
+  "description": "Sistema de stock y ventas para la cantina",
+  "main": "server/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
