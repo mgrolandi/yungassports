@@ -86,9 +86,10 @@ function renderVenta() {
 
   const cards = filtered.length ? filtered.map((p) => `
     <button class="product-card" data-action="add-item" data-product-id="${p.id}">
+      <span class="add-icon" aria-hidden="true">+</span>
       <div class="name">${escapeHtml(p.name)}</div>
       <div class="price">${money(p.price)}</div>
-      <div class="sold-badge ${p.sold_today > 0 ? 'active' : ''}">Vendidos hoy: ${p.sold_today}</div>
+      <div class="sold-badge ${p.sold_today > 0 ? 'active' : ''}">Vendidos: ${p.sold_today}</div>
     </button>
   `).join('') : '<div class="empty-msg">No hay productos que coincidan con el filtro.</div>';
 
@@ -137,6 +138,7 @@ function renderVenta() {
           <input class="search-input" data-action="search" placeholder="Buscar por nombre..." value="${escapeHtml(state.filter.search)}" />
         </div>
         <div class="category-chips">${chips}</div>
+        <p class="catalog-hint">Tocá un producto para sumarlo a la cuenta activa${activeAccount ? ` (<strong>${escapeHtml(activeAccount.label)}</strong>)` : ''}.</p>
         <div class="product-grid">${cards}</div>
       </div>
       <div class="accounts-panel">
