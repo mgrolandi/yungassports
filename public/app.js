@@ -68,12 +68,6 @@ function escapeHtml(str) {
 
 // ---------------- Venta (POS) ----------------
 
-function stockBadgeClass(stock) {
-  if (stock <= 0) return 'out';
-  if (stock <= 5) return 'low';
-  return '';
-}
-
 function renderVenta() {
   const filtered = state.products.filter((p) => {
     if (!p.active) return false;
@@ -91,10 +85,10 @@ function renderVenta() {
     `)).join('');
 
   const cards = filtered.length ? filtered.map((p) => `
-    <button class="product-card" data-action="add-item" data-product-id="${p.id}" ${p.stock <= 0 ? 'disabled' : ''}>
+    <button class="product-card" data-action="add-item" data-product-id="${p.id}">
       <div class="name">${escapeHtml(p.name)}</div>
       <div class="price">${money(p.price)}</div>
-      <div class="stock ${stockBadgeClass(p.stock)}">${p.stock <= 0 ? 'Sin stock' : `Stock: ${p.stock}`}</div>
+      <div class="sold-badge ${p.sold_today > 0 ? 'active' : ''}">Vendidos hoy: ${p.sold_today}</div>
     </button>
   `).join('') : '<div class="empty-msg">No hay productos que coincidan con el filtro.</div>';
 
@@ -168,7 +162,7 @@ function renderAdmin() {
       <td><input data-field="variant" value="${escapeHtml(p.variant || '')}" placeholder="—" /></td>
       <td><input data-field="unit" value="${escapeHtml(p.unit)}" /></td>
       <td><input data-field="price" type="number" min="0" step="1" value="${p.price}" /></td>
-      <td><input data-field="stock" type="number" min="0" step="1" value="${p.stock}" /></td>
+      <td class="sold-cell">${p.sold_today}</td>
       <td><button class="icon-btn" data-action="save-product" data-id="${p.id}">💾</button></td>
       <td><button class="icon-btn" data-action="${p.active ? 'deactivate-product' : 'activate-product'}" data-id="${p.id}">${p.active ? '🗑️' : '↩️'}</button></td>
     </tr>
@@ -182,7 +176,6 @@ function renderAdmin() {
       <input name="variant" placeholder="Sabor / variante (opcional)" />
       <input name="unit" placeholder="Unidad" value="unidad" />
       <input name="price" type="number" min="0" step="1" placeholder="Precio" required />
-      <input name="stock" type="number" min="0" step="1" placeholder="Stock inicial" value="0" />
       <button class="primary" type="submit">Agregar</button>
     </form>
 
@@ -192,7 +185,7 @@ function renderAdmin() {
         <thead>
           <tr>
             <th>Categoría</th><th>Nombre</th><th>Sabor/variante</th><th>Unidad</th>
-            <th>Precio</th><th>Stock</th><th></th><th></th>
+            <th>Precio</th><th>Vendidos hoy</th><th></th><th></th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -214,6 +207,17 @@ function renderHistorial() {
     </div>
   `).join('') : '<p class="empty-msg">No hay ventas cerradas ese día.</p>';
 
+  const summaryRows = data && data.summary.length
+    ? data.summary.map((s) => `
+        <tr>
+          <td>${escapeHtml(s.category_name)}</td>
+          <td>${escapeHtml(s.name)}</td>
+          <td>${s.quantity}</td>
+          <td>${money(s.revenue)}</td>
+        </tr>
+      `).join('')
+    : '';
+
   app.innerHTML = `
     <div class="history-controls">
       <input type="date" data-action="pick-date" value="${state.historyDate}" />
@@ -223,6 +227,18 @@ function renderHistorial() {
       <div class="summary-card"><div class="value">${data ? money(data.totalRevenue) : '—'}</div><div class="label">Total del día</div></div>
       <div class="summary-card"><div class="value">${data ? data.count : '—'}</div><div class="label">Cuentas cerradas</div></div>
     </div>
+
+    <div class="section-title">Contador por producto (para pasar al stock real)</div>
+    ${summaryRows ? `
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Categoría</th><th>Producto</th><th>Cantidad vendida</th><th>Total</th></tr></thead>
+          <tbody>${summaryRows}</tbody>
+        </table>
+      </div>
+    ` : '<p class="empty-msg">No hay ventas cerradas ese día.</p>'}
+
+    <div class="section-title">Cuentas cerradas</div>
     ${sales}
   `;
 }
@@ -271,7 +287,7 @@ async function handleCloseAccount() {
 
 async function handleCancelAccount() {
   if (!state.activeAccountId) return;
-  if (!confirm('¿Cancelar esta cuenta? Se devuelve todo el stock reservado.')) return;
+  if (!confirm('¿Cancelar esta cuenta? Se borra sin quedar registrada.')) return;
   await api('POST', `/api/accounts/${state.activeAccountId}/cancel`);
   await Promise.all([loadAccounts(), loadProducts()]);
   render();
@@ -290,7 +306,6 @@ async function handleSaveProduct(id) {
     variant: get('variant') || null,
     unit: get('unit'),
     price: Number(get('price')),
-    stock: Number(get('stock')),
   });
   showToast('Producto guardado');
   await loadProducts();
@@ -311,7 +326,6 @@ async function handleNewProduct(form) {
     variant: fd.get('variant') || null,
     unit: fd.get('unit') || 'unidad',
     price: Number(fd.get('price')),
-    stock: Number(fd.get('stock') || 0),
   });
   showToast('Producto agregado');
   form.reset();

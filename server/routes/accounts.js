@@ -73,9 +73,6 @@ router.post('/:id/items', (req, res) => {
 
   const product = db.prepare('SELECT * FROM products WHERE id = ? AND active = 1').get(product_id);
   if (!product) return res.status(404).json({ error: 'Producto no encontrado' });
-  if (product.stock <= 0) return res.status(400).json({ error: 'Sin stock disponible' });
-
-  db.prepare('UPDATE products SET stock = stock - 1 WHERE id = ?').run(product.id);
 
   const existing = db
     .prepare('SELECT * FROM account_items WHERE account_id = ? AND product_id = ?')
@@ -101,8 +98,6 @@ router.delete('/:id/items/:productId', (req, res) => {
     .prepare('SELECT * FROM account_items WHERE account_id = ? AND product_id = ?')
     .get(id, productId);
   if (!existing) return res.status(404).json({ error: 'Ese producto no está en la cuenta' });
-
-  db.prepare('UPDATE products SET stock = stock + 1 WHERE id = ?').run(productId);
 
   if (existing.quantity <= 1) {
     db.prepare('DELETE FROM account_items WHERE id = ?').run(existing.id);
@@ -131,10 +126,6 @@ router.post('/:id/cancel', (req, res) => {
   const account = db.prepare('SELECT * FROM accounts WHERE id = ?').get(id);
   if (!account) return res.status(404).json({ error: 'Cuenta no encontrada' });
   if (account.status !== 'open') return res.status(400).json({ error: 'La cuenta ya está cerrada' });
-
-  const items = db.prepare('SELECT * FROM account_items WHERE account_id = ?').all(id);
-  const restoreStock = db.prepare('UPDATE products SET stock = stock + ? WHERE id = ?');
-  for (const it of items) restoreStock.run(it.quantity, it.product_id);
 
   db.prepare('DELETE FROM account_items WHERE account_id = ?').run(id);
   db.prepare("UPDATE accounts SET status = 'cancelled', closed_at = ? WHERE id = ?").run(

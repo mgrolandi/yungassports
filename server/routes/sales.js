@@ -46,7 +46,22 @@ router.get('/', (req, res) => {
   const accounts = rows.map((r) => getAccountDetail(r.id));
   const totalRevenue = accounts.reduce((sum, a) => sum + a.total, 0);
 
-  res.json({ date, accounts, count: accounts.length, totalRevenue });
+  const summaryRows = db
+    .prepare(
+      `SELECT p.id AS product_id, p.base_name, p.variant, p.unit, c.name AS category_name,
+              SUM(ai.quantity) AS quantity, SUM(ai.quantity * ai.unit_price) AS revenue
+       FROM account_items ai
+       JOIN accounts a ON a.id = ai.account_id
+       JOIN products p ON p.id = ai.product_id
+       JOIN categories c ON c.id = p.category_id
+       WHERE a.status = 'closed' AND substr(a.closed_at, 1, 10) = ?
+       GROUP BY p.id
+       ORDER BY quantity DESC`
+    )
+    .all(date)
+    .map((r) => ({ ...r, name: displayName(r) }));
+
+  res.json({ date, accounts, count: accounts.length, totalRevenue, summary: summaryRows });
 });
 
 module.exports = router;

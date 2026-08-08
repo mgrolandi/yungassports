@@ -23,7 +23,6 @@ db.exec(`
     variant TEXT,
     unit TEXT NOT NULL DEFAULT 'unidad',
     price REAL NOT NULL DEFAULT 0,
-    stock INTEGER NOT NULL DEFAULT 0,
     active INTEGER NOT NULL DEFAULT 1
   );
 

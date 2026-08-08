@@ -138,8 +138,8 @@ function seed() {
     'INSERT INTO categories (name, sort_order) VALUES (?, ?)'
   );
   const insertProduct = db.prepare(
-    `INSERT INTO products (category_id, base_name, variant, unit, price, stock)
-     VALUES (?, ?, ?, ?, ?, ?)`
+    `INSERT INTO products (category_id, base_name, variant, unit, price)
+     VALUES (?, ?, ?, ?, ?)`
   );
 
   const categoryIds = {};
@@ -159,8 +159,7 @@ function seed() {
         item.base,
         item.variant || null,
         item.unit || 'unidad',
-        item.price,
-        0 // stock inicial en 0: cargalo desde la pantalla de administración
+        item.price
       );
       total += 1;
     }

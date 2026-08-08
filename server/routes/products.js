@@ -11,7 +11,15 @@ router.get('/', (req, res) => {
   const { category, search, includeInactive } = req.query;
 
   let sql = `
-    SELECT p.*, c.name AS category_name
+    SELECT p.*, c.name AS category_name,
+      COALESCE((
+        SELECT SUM(ai.quantity)
+        FROM account_items ai
+        JOIN accounts a ON a.id = ai.account_id
+        WHERE ai.product_id = p.id
+          AND a.status != 'cancelled'
+          AND substr(a.opened_at, 1, 10) = strftime('%Y-%m-%d', 'now')
+      ), 0) AS sold_today
     FROM products p
     JOIN categories c ON c.id = p.category_id
     WHERE 1 = 1
@@ -38,18 +46,18 @@ router.get('/', (req, res) => {
 });
 
 router.post('/', (req, res) => {
-  const { category_id, base_name, variant, unit, price, stock } = req.body;
+  const { category_id, base_name, variant, unit, price } = req.body;
   if (!category_id || !base_name || price == null) {
     return res.status(400).json({ error: 'category_id, base_name y price son requeridos' });
   }
   const result = db
     .prepare(
-      `INSERT INTO products (category_id, base_name, variant, unit, price, stock, active)
-       VALUES (?, ?, ?, ?, ?, ?, 1)`
+      `INSERT INTO products (category_id, base_name, variant, unit, price, active)
+       VALUES (?, ?, ?, ?, ?, 1)`
     )
-    .run(category_id, base_name, variant || null, unit || 'unidad', price, stock || 0);
+    .run(category_id, base_name, variant || null, unit || 'unidad', price);
   const product = db.prepare('SELECT * FROM products WHERE id = ?').get(result.lastInsertRowid);
-  res.status(201).json({ ...product, name: displayName(product) });
+  res.status(201).json({ ...product, name: displayName(product), sold_today: 0 });
 });
 
 router.put('/:id', (req, res) => {
@@ -63,14 +71,13 @@ router.put('/:id', (req, res) => {
     variant = existing.variant,
     unit = existing.unit,
     price = existing.price,
-    stock = existing.stock,
     active = existing.active,
   } = req.body;
 
   db.prepare(
-    `UPDATE products SET category_id = ?, base_name = ?, variant = ?, unit = ?, price = ?, stock = ?, active = ?
+    `UPDATE products SET category_id = ?, base_name = ?, variant = ?, unit = ?, price = ?, active = ?
      WHERE id = ?`
-  ).run(category_id, base_name, variant, unit, price, stock, active ? 1 : 0, id);
+  ).run(category_id, base_name, variant, unit, price, active ? 1 : 0, id);
 
   const product = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
   res.json({ ...product, name: displayName(product) });
