@@ -69,6 +69,8 @@ body {
 
 @media (max-width: 900px) {
   .pos-layout { grid-template-columns: 1fr; }
+  .accounts-panel { order: -1; max-height: 62vh; overflow-y: auto; }
+  .cart-items { max-height: 26vh; overflow-y: auto; }
 }
 
 .catalog-controls {
@@ -183,7 +185,7 @@ body {
   border-radius: var(--radius);
   padding: 12px;
   position: sticky;
-  top: 70px;
+  top: calc(var(--topbar-h, 64px) + 10px);
 }
 
 .account-tabs {

@@ -403,7 +403,15 @@ app.addEventListener('submit', async (e) => {
 
 // ---------------- Init ----------------
 
+function syncTopbarHeight() {
+  const topbar = document.querySelector('.topbar');
+  if (topbar) document.documentElement.style.setProperty('--topbar-h', `${topbar.offsetHeight}px`);
+}
+window.addEventListener('resize', syncTopbarHeight);
+new ResizeObserver(syncTopbarHeight).observe(document.querySelector('.topbar'));
+
 (async function init() {
+  syncTopbarHeight();
   await Promise.all([loadCategories(), loadProducts(), loadAccounts()]);
   render();
 })();
