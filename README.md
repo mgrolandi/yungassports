@@ -3,9 +3,13 @@
 App web para anotar rápido lo que se va vendiendo en la cantina, mientras la
 persona pide, y después pasar ese conteo al sistema real de stock.
 
-## Cómo correrla
+## Cómo correrla localmente
+
+Necesita una base Postgres (ver más abajo cómo conseguir una gratis). Con la
+cadena de conexión a mano:
 
 ```bash
+cp .env.example .env   # y pegá ahí tu DATABASE_URL
 npm install
 npm start
 ```
@@ -72,17 +76,46 @@ Dos cosas a tener en cuenta:
 
 ## Cómo está guardado
 
-Todo se guarda en un archivo SQLite local (`data/cantina.db`), que se crea
-solo la primera vez que corrés el servidor. No depende de internet ni de
-ningún servicio externo para funcionar.
+Los datos viven en una base **Postgres**, no en un archivo local — así el
+hosting gratuito no te borra la información cada vez que el servidor
+reinicia o "duerme" por inactividad (con SQLite en un archivo local sí
+pasaría). Al arrancar, el servidor crea las tablas solas si no existen y
+carga el menú la primera vez.
+
+## Ponerla online gratis (Neon + Render)
+
+Esto son dos cuentas gratis, sin tarjeta, que tenés que crear vos — no hay
+forma de hacerlo por vos sin acceso a tu cuenta. Una vez creadas, tardás
+un par de minutos:
+
+1. **Base de datos (Neon):**
+   - Entrá a [neon.com](https://neon.com) → creá una cuenta gratis →
+     "New Project".
+   - Copiá el **Connection string** que te muestra (empieza con
+     `postgres://...`). Ese es tu `DATABASE_URL`.
+
+2. **Hosting (Render):**
+   - Entrá a [render.com](https://render.com) → creá una cuenta gratis.
+   - "New +" → **"Blueprint"** → conectá este repositorio de GitHub
+     (`mgrolandi/yungassports`, rama con la app). Render va a detectar el
+     archivo `render.yaml` que ya está en el repo.
+   - Cuando te pida la variable `DATABASE_URL`, pegá la connection string
+     de Neon del paso 1.
+   - Dale "Deploy". A los pocos minutos te da una URL pública
+     (`https://cantina-xxxx.onrender.com`) — esa es la que usás en la
+     cantina desde cualquier celu/tablet con internet.
+
+Nota: el plan free de Render "duerme" el servicio si pasa un rato sin uso
+y tarda unos segundos en despertar con la primera visita — normal en un
+hosting gratuito, no afecta los datos guardados.
 
 ## Estructura
 
 ```
-server/          Backend (Express + SQLite embebido de Node)
+server/          Backend (Express + Postgres)
   routes/         Endpoints de categorías, productos, cuentas y ventas
-  db.js           Esquema de la base
+  db.js           Conexión y esquema de la base
   seed.js         Carga inicial del menú
 public/          Frontend (HTML/CSS/JS simple, sin build)
-data/            Base de datos SQLite (se genera sola)
+render.yaml      Blueprint para desplegar en Render con un click
 ```

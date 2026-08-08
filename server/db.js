@@ -1,46 +1,54 @@
-const path = require('node:path');
-const fs = require('node:fs');
-const { DatabaseSync } = require('node:sqlite');
+const { Pool, types } = require('pg');
 
-const DATA_DIR = path.join(__dirname, '..', 'data');
-if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+// El driver devuelve NUMERIC como string por defecto (para no perder precisión);
+// acá los precios son montos simples en pesos, así que conviene tenerlos como number.
+types.setTypeParser(1700, (val) => parseFloat(val));
 
-const db = new DatabaseSync(path.join(DATA_DIR, 'cantina.db'));
-
-db.exec(`
-  PRAGMA foreign_keys = ON;
-
-  CREATE TABLE IF NOT EXISTS categories (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL UNIQUE,
-    sort_order INTEGER NOT NULL DEFAULT 0
+if (!process.env.DATABASE_URL) {
+  throw new Error(
+    'Falta la variable de entorno DATABASE_URL (cadena de conexión a Postgres).'
   );
+}
 
-  CREATE TABLE IF NOT EXISTS products (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    category_id INTEGER NOT NULL REFERENCES categories(id),
-    base_name TEXT NOT NULL,
-    variant TEXT,
-    unit TEXT NOT NULL DEFAULT 'unidad',
-    price REAL NOT NULL DEFAULT 0,
-    active INTEGER NOT NULL DEFAULT 1
-  );
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.DATABASE_URL.includes('localhost') ? false : { rejectUnauthorized: false },
+});
 
-  CREATE TABLE IF NOT EXISTS accounts (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    label TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'open',
-    opened_at TEXT NOT NULL,
-    closed_at TEXT
-  );
+async function init() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS categories (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE,
+      sort_order INTEGER NOT NULL DEFAULT 0
+    );
 
-  CREATE TABLE IF NOT EXISTS account_items (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    account_id INTEGER NOT NULL REFERENCES accounts(id),
-    product_id INTEGER NOT NULL REFERENCES products(id),
-    quantity INTEGER NOT NULL DEFAULT 0,
-    unit_price REAL NOT NULL
-  );
-`);
+    CREATE TABLE IF NOT EXISTS products (
+      id SERIAL PRIMARY KEY,
+      category_id INTEGER NOT NULL REFERENCES categories(id),
+      base_name TEXT NOT NULL,
+      variant TEXT,
+      unit TEXT NOT NULL DEFAULT 'unidad',
+      price NUMERIC NOT NULL DEFAULT 0,
+      active BOOLEAN NOT NULL DEFAULT TRUE
+    );
 
-module.exports = db;
+    CREATE TABLE IF NOT EXISTS accounts (
+      id SERIAL PRIMARY KEY,
+      label TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open',
+      opened_at TIMESTAMP NOT NULL,
+      closed_at TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS account_items (
+      id SERIAL PRIMARY KEY,
+      account_id INTEGER NOT NULL REFERENCES accounts(id),
+      product_id INTEGER NOT NULL REFERENCES products(id),
+      quantity INTEGER NOT NULL DEFAULT 0,
+      unit_price NUMERIC NOT NULL
+    );
+  `);
+}
+
+module.exports = { pool, init };

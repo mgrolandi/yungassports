@@ -1,4 +1,4 @@
-const db = require('./db');
+const { pool } = require('./db');
 
 const CATEGORIES = [
   'Bebidas sin alcohol',
@@ -127,39 +127,31 @@ const PRODUCTS = {
   ],
 };
 
-function seed() {
-  const countRow = db.prepare('SELECT COUNT(*) AS n FROM products').get();
-  if (countRow.n > 0) {
+async function seed() {
+  const countRow = await pool.query('SELECT COUNT(*) AS n FROM products');
+  if (Number(countRow.rows[0].n) > 0) {
     console.log('Seed omitido: ya hay productos cargados.');
     return;
   }
 
-  const insertCategory = db.prepare(
-    'INSERT INTO categories (name, sort_order) VALUES (?, ?)'
-  );
-  const insertProduct = db.prepare(
-    `INSERT INTO products (category_id, base_name, variant, unit, price)
-     VALUES (?, ?, ?, ?, ?)`
-  );
-
   const categoryIds = {};
-  CATEGORIES.forEach((name, idx) => {
-    insertCategory.run(name, idx);
-  });
-  for (const row of db.prepare('SELECT id, name FROM categories').all()) {
-    categoryIds[row.name] = row.id;
+  for (let idx = 0; idx < CATEGORIES.length; idx++) {
+    const name = CATEGORIES[idx];
+    const result = await pool.query(
+      'INSERT INTO categories (name, sort_order) VALUES ($1, $2) RETURNING id',
+      [name, idx]
+    );
+    categoryIds[name] = result.rows[0].id;
   }
 
   let total = 0;
   for (const categoryName of CATEGORIES) {
     const items = PRODUCTS[categoryName] || [];
     for (const item of items) {
-      insertProduct.run(
-        categoryIds[categoryName],
-        item.base,
-        item.variant || null,
-        item.unit || 'unidad',
-        item.price
+      await pool.query(
+        `INSERT INTO products (category_id, base_name, variant, unit, price)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [categoryIds[categoryName], item.base, item.variant || null, item.unit || 'unidad', item.price]
       );
       total += 1;
     }
@@ -170,5 +162,5 @@ function seed() {
 module.exports = seed;
 
 if (require.main === module) {
-  seed();
+  seed().then(() => pool.end());
 }

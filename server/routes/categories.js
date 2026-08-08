@@ -1,13 +1,15 @@
 const express = require('express');
-const db = require('../db');
+const { pool } = require('../db');
 
 const router = express.Router();
 
-router.get('/', (req, res) => {
-  const categories = db
-    .prepare('SELECT id, name, sort_order FROM categories ORDER BY sort_order ASC')
-    .all();
-  res.json(categories);
+router.get('/', async (req, res, next) => {
+  try {
+    const result = await pool.query('SELECT id, name, sort_order FROM categories ORDER BY sort_order ASC');
+    res.json(result.rows);
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;
