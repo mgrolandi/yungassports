@@ -1,6 +1,6 @@
 import { query } from '../utils/db.js';
 
-import { SOCIOS, EMPLEADOS } from '../config.js';
+import { SOCIOS, NOMBRES_EMPLEADOS, PALABRAS_ALQUILER, SOCIOS_CIERRE_CAJA } from '../config.js';
 
 // Caja diaria de Yungas Sports a partir de ATC (atcsports.io).
 // Cada hora trae los movimientos de caja, lo vendido y los arqueos de ATC, arma el resumen de cada día
@@ -15,10 +15,11 @@ const OFFSET_MS = (3 + CORTE_HORA) * 3600e3; // UTC -> día operativo
 export const PRIMER_DIA = process.env.ATC_DESDE || '2026-11-01';   // primer día a traer de ATC
 const DIAS_A_REFRESCAR = 3;                  // en cada pasada se recalculan los últimos días
 const CADA_MS = 60 * 60e3;
-const VERSION = 2;                           // subir cuando cambia el cálculo: fuerza a recalcular todos los días
+const VERSION = 3;                           // subir cuando cambia el cálculo: fuerza a recalcular todos los días
 
-const SUELDO = ['sueldo', 'adelanto', ...EMPLEADOS.filter(e => e !== 'Otro').map(e => e.toLowerCase())];
-const RETIRO = ['retiro', 'socio', ...SOCIOS.map(s => s.toLowerCase())];   // se mira antes que SUELDO
+const SUELDO = ['sueldo', 'adelanto'];
+const RETIRO = ['retiro', 'socio'];          // se mira antes que SUELDO
+const NOMBRES_SOCIOS = SOCIOS.map(s => s.toLowerCase());
 const MERCADERIA = ['bebida', 'papas', 'mercader', 'reposic', 'snack', 'proveedor', 'discomef', 'coca', 'hielo'];
 const ARQUEO = ['error', 'errror', 'eror', 'sobra', 'vuelto', 'de mas', 'de más', 'mal cargad'];
 const MEDIOS = { cash: 'efectivo', transfer: 'transferencia', mercado_pago: 'mp', debit: 'transferencia',
@@ -36,6 +37,9 @@ const horaAR = iso => new Date(Date.parse(iso) - 3 * 3600e3).toISOString().slice
 const hoyAR = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 const pesos = v => Math.round(Number(v) || 0) / 100;  // ATC manda centavos
 const tiene = (txt, claves) => claves.some(k => txt.includes(k));
+// Como palabra completa: "ale" no tiene que encontrarse dentro de "tales" o "alejandro"
+const LETRA = 'a-z0-9áéíóúüñ';
+const palabra = (txt, claves) => claves.some(k => new RegExp(`(^|[^${LETRA}])${k}([^${LETRA}]|$)`).test(txt));
 const low = s => String(s || '').toLowerCase().normalize('NFC');
 
 async function login() {
@@ -111,8 +115,9 @@ export function clasificar(m) {
     else cat = 'ajuste';                     // ingreso manual: diferencia de arqueo, no se cuenta como cobrado
   } else {
     tipo = 'egreso';
-    if (tiene(d, RETIRO)) cat = 'retiros';
-    else if (tiene(d, SUELDO)) cat = 'sueldos';
+    if (palabra(d, PALABRAS_ALQUILER)) cat = 'alquiler';
+    else if (tiene(d, RETIRO) || palabra(d, NOMBRES_SOCIOS)) cat = 'retiros';
+    else if (tiene(d, SUELDO) || palabra(d, NOMBRES_EMPLEADOS)) cat = 'sueldos';
     else if (tiene(d, MERCADERIA)) cat = 'mercaderia';
     else if (tiene(d, ARQUEO)) cat = 'ajuste';
     else cat = 'gastos';
@@ -196,6 +201,14 @@ export function resumirVentas(ventas) {
 }
 
 export function resumirDia(movs, arqueos, ventas = []) {
+  // Días sin arqueo (antes de que existieran los cierres de caja): lo que el socio de la caja
+  // saca o pone es cierre/apertura, no ingreso, egreso ni retiro.
+  if (!arqueos.length) {
+    for (const x of movs) {
+      if (x.tipo !== 'egreso' && !(x.tipo === 'ingreso' && x.cat === 'ajuste')) continue;
+      if (palabra(low(`${x.concepto} ${x.comentario}`), SOCIOS_CIERRE_CAJA)) { x.tipo = 'caja'; x.cat = 'caja'; }
+    }
+  }
   // Correcciones "error": el ingreso manual con nota de error anula el egreso igual del mismo concepto
   for (const i of movs.filter(x => x.tipo === 'ingreso' && x.cat === 'ajuste' && x.monto > 0 && tiene(low(x.comentario), ARQUEO))) {
     const par = movs.find(e => e.tipo === 'egreso' && e.cat !== 'ajuste' && low(e.concepto) === low(i.concepto) && -e.monto === i.monto);
@@ -213,8 +226,8 @@ export function resumirDia(movs, arqueos, ventas = []) {
     clases: suma(x => x.tipo === 'ingreso' && x.cat === 'clases'),
   };
   ingresos.total = r0(ingresos.efectivo + ingresos.transferencia + ingresos.mp);
-  const egresos = { sueldos: egreso('sueldos'), gastos: egreso('gastos'), mercaderia: egreso('mercaderia') };
-  egresos.total = r0(egresos.sueldos + egresos.gastos + egresos.mercaderia);
+  const egresos = { alquiler: egreso('alquiler'), sueldos: egreso('sueldos'), gastos: egreso('gastos'), mercaderia: egreso('mercaderia') };
+  egresos.total = r0(egresos.alquiler + egresos.sueldos + egresos.gastos + egresos.mercaderia);
   const retiros = egreso('retiros');
 
   const turnos = arqueos
@@ -239,7 +252,9 @@ export function resumirDia(movs, arqueos, ventas = []) {
     ingresos, egresos, retiros,
     resultado: r0(ingresos.total - egresos.total),
     ajustes: suma(x => x.cat === 'ajuste'),
-    variacion_efectivo: suma(x => x.medio === 'efectivo' && x.tipo !== 'ajuste'),
+    variacion_efectivo: suma(x => x.medio === 'efectivo' && !['ajuste', 'caja'].includes(x.tipo)),
+    cierres_sin_arqueo: movs.filter(x => x.tipo === 'caja')
+      .map(({ hora, concepto, comentario, monto }) => ({ hora, concepto, comentario, monto })),
     cantidad_movimientos: movs.length,
     vendido: resumirVentas(ventas),
     ingresos_detalle: movs.filter(x => x.tipo !== 'egreso')

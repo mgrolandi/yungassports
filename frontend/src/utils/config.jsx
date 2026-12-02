@@ -9,7 +9,7 @@ export const CUENTAS = [
   { id: 'uala',     label: 'Ualá' },
 ];
 export const SOCIOS  = ['Hugo', 'Pancho', 'Gerardo', 'Gunther'];
-export const EMPLEADOS = ['Otro'];
+export const EMPLEADOS = ['Agustin', 'Ale', 'Elena', 'Tomy', 'Otro'];
 export const COLORES = { Hugo: '#0ea5e9', Pancho: '#f43f5e', Gerardo: '#10b981', Gunther: '#f59e0b', club: '#6366f1' };
 export const PAGE_SIZE = 15;
 

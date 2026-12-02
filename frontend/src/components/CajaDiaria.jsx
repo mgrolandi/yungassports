@@ -6,7 +6,7 @@ import { fmtARS, fmtMix, todayStr, cap, labelStyle } from '../utils/config';
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const DIAS  = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const TURNOS = { morning: 'Mañana', afternoon: 'Tarde', night: 'Noche' };
-const CAT_EGRESO = { sueldos: 'Sueldo', gastos: 'Gasto', mercaderia: 'Mercadería', retiros: 'Retiro socios', ajuste: 'Ajuste' };
+const CAT_EGRESO = { alquiler: 'Alquiler', sueldos: 'Sueldo', gastos: 'Gasto', mercaderia: 'Mercadería', retiros: 'Retiro socios', ajuste: 'Ajuste' };
 
 const mesActual = () => todayStr().slice(0, 7);
 const moverMes  = (m, d) => { const [y, mm] = m.split('-').map(Number); const t = new Date(y, mm - 1 + d, 1); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`; };
@@ -73,7 +73,7 @@ function Detalle({ d }) {
             <summary style={{ cursor: 'pointer', color: 'var(--muted)', fontSize: '.82rem' }}>Ver cada cobro ({c.ingresos_detalle.length})</summary>
             {c.ingresos_detalle.map((i, n) => (
               <Fila key={n} color="var(--muted)"
-                label={`${i.hora} · ${i.concepto}${i.jugador ? ` / ${i.jugador}` : ''} · ${MEDIOS[i.medio] || i.medio}${i.cat === 'ajuste' ? ' · ajuste, no se cuenta' : ''}`}
+                label={`${i.hora} · ${i.concepto}${i.jugador ? ` / ${i.jugador}` : ''} · ${MEDIOS[i.medio] || i.medio}${i.cat === 'ajuste' ? ' · ajuste, no se cuenta' : i.cat === 'caja' ? ' · apertura de caja, no se cuenta' : ''}`}
                 valor={fmtARS(i.monto)} />
             ))}
           </details>
@@ -83,6 +83,15 @@ function Detalle({ d }) {
           <p style={sub}>Egresos de la caja</p>
           {c.egresos_detalle.map((e, i) => (
             <Fila key={i} label={`${e.hora} · ${e.concepto}${e.comentario ? ` (${e.comentario})` : ''} · ${CAT_EGRESO[e.cat] || e.cat}`} valor={fmtARS(-e.monto)} />
+          ))}
+        </>)}
+
+        {c.cierres_sin_arqueo?.length > 0 && (<>
+          <p style={sub}>Cierre y apertura de caja (antes de los arqueos, no se cuentan)</p>
+          {c.cierres_sin_arqueo.map((x, i) => (
+            <Fila key={i} color="var(--muted)"
+              label={`${x.hora} · ${x.concepto}${x.comentario ? ` (${x.comentario})` : ''} · ${x.monto < 0 ? 'sacó' : 'puso'}`}
+              valor={fmtARS(Math.abs(x.monto))} />
           ))}
         </>)}
       </>)}
