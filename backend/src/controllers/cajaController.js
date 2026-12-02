@@ -57,11 +57,29 @@ export async function getCajaDiaria(req, res, next) {
       turnos:     sum(d => d.caja?.vendido?.turnos),
     };
     totales.resultado = r0(totales.cobrado - totales.egresos_caja - totales.fuera_caja);
+
+    // Alquiler del mes: lo de la caja de ATC que dice cheque / alquiler / Néstor, más los egresos de
+    // fuera de caja con concepto alquiler (incluye el alquiler marcado como pagado en "Gastos del mes")
+    const alquiler = [];
+    for (const d of dias) {
+      for (const e of d.caja?.egresos_detalle || []) {
+        if (e.cat === 'alquiler') alquiler.push({ fecha: d.fecha, hora: e.hora, detalle: [e.concepto, e.comentario].filter(Boolean).join(' · '), monto: r0(-e.monto), monto_usd: 0, de: 'Caja ATC' });
+      }
+      for (const e of d.fuera_caja) {
+        if (e.categoria === 'alquiler' && !e.no_es_gasto) {
+          alquiler.push({ fecha: d.fecha, hora: '', detalle: e.descripcion || 'Alquiler', monto: e.monto, monto_usd: e.monto_usd,
+            de: e.origen === 'club' ? `Club (${e.cuenta})` : e.socio });
+        }
+      }
+    }
+    alquiler.sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
+    totales.alquiler = r0(alquiler.reduce((s, x) => s + x.monto, 0));
+    totales.alquiler_usd = r0(alquiler.reduce((s, x) => s + x.monto_usd, 0));
     const conCaja = dias.filter(d => d.caja && !d.caja.en_curso);
     totales.promedio_diario = conCaja.length ? r0(conCaja.reduce((s, d) => s + d.caja.ingresos.total, 0) / conCaja.length) : 0;
 
     const actualizado = caja.rows.reduce((m, c) => (!m || c.actualizado > m ? c.actualizado : m), null);
-    res.json({ mes, configurado: configurado(), actualizado, totales, dias });
+    res.json({ mes, configurado: configurado(), actualizado, totales, alquiler, dias });
   } catch (err) { next(err); }
 }
 

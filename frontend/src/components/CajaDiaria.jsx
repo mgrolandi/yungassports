@@ -207,10 +207,26 @@ export default function CajaDiaria() {
             fondo="linear-gradient(135deg, #f59e0b 0%, #d97706 100%)" />
           <Tarjeta titulo="Egresos fuera de caja" valor={fmtMix(t.fuera_caja, t.fuera_caja_usd)}
             fondo="linear-gradient(135deg, #f43f5e 0%, #e11d48 100%)" />
+          <Tarjeta titulo="Alquiler" valor={fmtMix(t.alquiler, t.alquiler_usd)}
+            sub={data.alquiler.length ? `${data.alquiler.length} pago${data.alquiler.length === 1 ? '' : 's'} · cheque, alquiler, Néstor` : 'Sin pagos este mes'}
+            fondo="linear-gradient(135deg, #64748b 0%, #475569 100%)" />
           <Tarjeta titulo="Resultado del mes" valor={fmtARS(t.resultado)}
             sub={t.diferencias_caja ? `Diferencias de caja ${fmtARS(t.diferencias_caja)}` : 'Sin diferencias de caja'}
             fondo="linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)" />
         </div>
+
+        {data.alquiler.length > 0 && (
+          <details style={{ margin: '-.3rem 0 .9rem' }}>
+            <summary style={{ cursor: 'pointer', fontSize: '.85rem', fontWeight: 600 }}>
+              Alquiler del mes: {fmtMix(t.alquiler, t.alquiler_usd)} ({data.alquiler.length} pago{data.alquiler.length === 1 ? '' : 's'})
+            </summary>
+            <div style={{ fontSize: '.88rem', marginTop: '.3rem' }}>
+              {data.alquiler.map((a, i) => (
+                <Fila key={i} label={`${diaLargo(a.fecha)}${a.hora ? ` ${a.hora}` : ''} · ${a.detalle} · ${a.de}`} valor={fmtMix(a.monto, a.monto_usd)} />
+              ))}
+            </div>
+          </details>
+        )}
 
         {data.dias.length === 0 && <p style={{ color: 'var(--muted)' }}>No hay movimientos en este mes.</p>}
 

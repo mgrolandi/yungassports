@@ -1,8 +1,8 @@
 // Constantes y helpers compartidos de Yungas Sports.
 // Socios, empleados y conceptos: tienen que coincidir con backend/src/config.js
 
-export const CATEGORIAS = ['alquiler', 'cuota cancha', 'cuota cesped', 'sat', 'edet', 'gas', 'gasnor', 'seguro',
-  'alarma', 'internet', 'empleados', 'mantenimiento', 'compras', 'otros'];
+export const CATEGORIAS = ['alquiler', 'cuota cancha', 'cuota cesped', 'edet', 'gas', 'seguro',
+  'internet', 'empleados', 'mantenimiento', 'compras', 'otros'];
 export const CUENTAS = [
   { id: 'efectivo', label: 'Efectivo' },
   { id: 'mp',       label: 'MP' },
