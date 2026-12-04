@@ -15,7 +15,7 @@ const OFFSET_MS = (3 + CORTE_HORA) * 3600e3; // UTC -> día operativo
 export const PRIMER_DIA = process.env.ATC_DESDE || '2026-11-01';   // primer día a traer de ATC
 const DIAS_A_REFRESCAR = 3;                  // en cada pasada se recalculan los últimos días
 const CADA_MS = 60 * 60e3;
-const VERSION = 3;                           // subir cuando cambia el cálculo: fuerza a recalcular todos los días
+const VERSION = 4;                           // subir cuando cambia el cálculo: fuerza a recalcular todos los días
 
 const SUELDO = ['sueldo', 'adelanto'];
 const RETIRO = ['retiro', 'socio'];          // se mira antes que SUELDO
@@ -123,7 +123,7 @@ export function clasificar(m) {
     else cat = 'gastos';
   }
   return { id: m.id, dia: diaOperativo(m.movement_datetime), hora: horaAR(m.movement_datetime), concepto, comentario,
-    jugador: m.created_by?.player || '', medio, monto, tipo, cat };
+    jugador: m.created_by?.player || '', usuario: m.created_by?.user || '', medio, monto, tipo, cat };
 }
 
 // ── Lo vendido (reporte Ventas y Compras), igual que atc.py (leer_ventas) ──
@@ -261,7 +261,7 @@ export function resumirDia(movs, arqueos, ventas = []) {
       .sort((a, b) => a.hora.localeCompare(b.hora))
       .map(({ hora, concepto, comentario, jugador, medio, monto, cat }) => ({ hora, concepto, comentario, jugador, medio, monto, cat })),
     egresos_detalle: movs.filter(x => x.tipo === 'egreso')
-      .map(({ hora, concepto, comentario, monto, cat }) => ({ hora, concepto, comentario, monto, cat })),
+      .map(({ hora, concepto, comentario, monto, cat, medio, usuario }) => ({ hora, concepto, comentario, monto, cat, medio, usuario })),
     notas: movs.filter(x => x.comentario)
       .map(({ hora, concepto, comentario, monto, jugador }) => ({ hora, concepto, comentario, monto, jugador })),
     arqueos: turnos,

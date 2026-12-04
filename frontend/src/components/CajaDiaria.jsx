@@ -82,7 +82,7 @@ function Detalle({ d }) {
         {(c.egresos_detalle.length > 0) && (<>
           <p style={sub}>Egresos de la caja</p>
           {c.egresos_detalle.map((e, i) => (
-            <Fila key={i} label={`${e.hora} · ${e.concepto}${e.comentario ? ` (${e.comentario})` : ''} · ${CAT_EGRESO[e.cat] || e.cat}`} valor={fmtARS(-e.monto)} />
+            <Fila key={i} label={`${e.hora} · ${e.concepto}${e.comentario ? ` (${e.comentario})` : ''} · ${CAT_EGRESO[e.cat] || e.cat}${e.medio ? ` · ${MEDIOS[e.medio] || e.medio}` : ''}${e.usuario ? ` · cargó ${e.usuario}` : ''}`} valor={fmtARS(-e.monto)} />
           ))}
         </>)}
 

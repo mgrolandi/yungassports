@@ -4,6 +4,9 @@ import { getAlquiler } from '../api/egresos';
 import { fmtARS, fmtMix, labelStyle } from '../utils/config';
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const MEDIOS = { efectivo: 'Efectivo', transferencia: 'Transferencia', mp: 'MP', cuenta_corriente: 'Cta. cte.' };
+// "Transferencia · cargó Encargado"
+const extra = m => [MEDIOS[m.medio] || m.medio, m.usuario && `cargó ${m.usuario}`].filter(Boolean).join(' · ');
 const fCorta = f => `${Number(f.slice(8, 10))}/${Number(f.slice(5, 7))}`;
 const fMes   = f => `${Number(f.slice(8, 10))} de ${MESES[Number(f.slice(5, 7)) - 1]}`;
 // El ciclo termina el día anterior a "fin"
@@ -21,6 +24,7 @@ export default function AlquilerCiclo() {
   const { token } = useAuth();
   const [data,  setData]  = useState(null);
   const [error, setError] = useState('');
+  const [verJuntas, setVerJuntas] = useState(false);
 
   useEffect(() => {
     getAlquiler(token).then(setData).catch(err => setError(err.message));
@@ -37,13 +41,16 @@ export default function AlquilerCiclo() {
     <section className="section" style={{ marginBottom: '1.25rem' }}>
       <p style={labelStyle}>Alquiler · del {data.dia} al {data.dia} de cada mes</p>
 
-      <div style={{ background: 'linear-gradient(135deg, #64748b 0%, #475569 100%)', borderRadius: '1rem', padding: '1rem', color: '#fff', marginBottom: '.75rem' }}>
+      <div onClick={() => a.juntas.length && setVerJuntas(v => !v)} title={a.juntas.length ? 'Tocá para ver cada transferencia' : undefined}
+        style={{ background: 'linear-gradient(135deg, #64748b 0%, #475569 100%)', borderRadius: '1rem', padding: '1rem', color: '#fff', marginBottom: '.75rem',
+          cursor: a.juntas.length ? 'pointer' : 'default' }}>
         <p style={{ margin: '0 0 .3rem', fontSize: '.72rem', opacity: .85, textTransform: 'uppercase', letterSpacing: '.05em' }}>
           Juntando para el alquiler del {fMes(a.fin)}
         </p>
         <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, lineHeight: 1.1 }}>{fmtARS(a.juntado)}</p>
         <p style={{ margin: '.3rem 0 0', fontSize: '.78rem', opacity: .9 }}>
           Desde el {fCorta(a.inicio)} hasta hoy ({fCorta(data.hoy)}) · {a.juntas.length} movimiento{a.juntas.length === 1 ? '' : 's'} con "cheque"
+          {a.juntas.length > 0 && <span style={{ fontWeight: 700 }}> · {verJuntas ? 'ocultar detalle ▲' : 'ver detalle ▼'}</span>}
         </p>
         {pct != null && (
           <>
@@ -61,10 +68,10 @@ export default function AlquilerCiclo() {
       </div>
 
       {a.juntas.length > 0 && (
-        <details style={{ marginBottom: '.5rem' }}>
+        <details style={{ marginBottom: '.5rem' }} open={verJuntas} onToggle={e => setVerJuntas(e.currentTarget.open)}>
           <summary style={{ cursor: 'pointer', fontSize: '.85rem', fontWeight: 600 }}>Lo juntado en este ciclo ({a.juntas.length})</summary>
           <div style={{ fontSize: '.86rem', marginTop: '.3rem' }}>
-            {a.juntas.map((m, i) => <Fila key={i} label={`${fCorta(m.fecha)} ${m.hora} · ${m.detalle}`} valor={fmtARS(m.monto)} />)}
+            {a.juntas.map((m, i) => <Fila key={i} label={`${fCorta(m.fecha)} ${m.hora} · ${m.detalle}${extra(m) ? ` · ${extra(m)}` : ''}`} valor={fmtARS(m.monto)} />)}
           </div>
         </details>
       )}
@@ -72,7 +79,7 @@ export default function AlquilerCiclo() {
         <details style={{ marginBottom: '.5rem' }}>
           <summary style={{ cursor: 'pointer', fontSize: '.85rem', fontWeight: 600 }}>Pagos de alquiler en este ciclo ({a.pagos.length})</summary>
           <div style={{ fontSize: '.86rem', marginTop: '.3rem' }}>
-            {a.pagos.map((m, i) => <Fila key={i} label={`${fCorta(m.fecha)} ${m.hora} · ${m.detalle} · ${m.de}`} valor={fmtMix(m.monto, m.monto_usd || 0)} />)}
+            {a.pagos.map((m, i) => <Fila key={i} label={`${fCorta(m.fecha)} ${m.hora} · ${m.detalle} · ${m.de}${extra(m) ? ` · ${extra(m)}` : ''}`} valor={fmtMix(m.monto, m.monto_usd || 0)} />)}
           </div>
         </details>
       )}

@@ -58,7 +58,8 @@ export async function getAlquiler(_req, res, next) {
       for (const e of d.egresos || []) {
         if (e.cat !== 'alquiler') continue;
         const txt = `${e.concepto} ${e.comentario || ''}`.toLowerCase();
-        const mov = { fecha: d.fecha, hora: e.hora, detalle: [e.concepto, e.comentario].filter(Boolean).join(' · '), monto: r0(-e.monto), de: 'Caja ATC' };
+        const mov = { fecha: d.fecha, hora: e.hora, detalle: [e.concepto, e.comentario].filter(Boolean).join(' · '), monto: r0(-e.monto),
+          de: 'Caja ATC', medio: e.medio || '', usuario: e.usuario || '' };
         if (palabra(txt, PALABRAS_JUNTA_ALQUILER) && !palabra(txt, PALABRAS_PAGO_ALQUILER)) {
           const c = ciclo(d.fecha); c.juntas.push(mov); c.juntado = r0(c.juntado + mov.monto);
         } else {
