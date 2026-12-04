@@ -17,6 +17,14 @@ export const PALABRAS_ALQUILER = ['alquiler', 'nestor', 'néstor', 'cheque', 'ch
 // en los días sin arqueo esos movimientos no son ingreso, egreso ni retiro.
 export const SOCIOS_CIERRE_CAJA = ['gerardo'];
 
+// ── Ciclo del alquiler ──
+// El alquiler se paga el día DIA_ALQUILER de cada mes. Lo que se junta del DIA_ALQUILER de un mes
+// al día anterior al DIA_ALQUILER del mes siguiente es "para el alquiler" de ese día.
+export const DIA_ALQUILER = 10;
+// En la caja de ATC: lo que dice "cheque" es lo que se va juntando; lo que dice "Néstor" es el pago
+export const PALABRAS_JUNTA_ALQUILER = ['cheque', 'cheques'];
+export const PALABRAS_PAGO_ALQUILER = ['nestor', 'néstor'];
+
 export const CATEGORIAS = ['alquiler', 'cuota cancha', 'cuota cesped', 'edet', 'gas', 'seguro',
   'internet', 'empleados', 'mantenimiento', 'compras', 'otros'];
 
