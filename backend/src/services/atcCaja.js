@@ -15,7 +15,7 @@ const OFFSET_MS = (3 + CORTE_HORA) * 3600e3; // UTC -> día operativo
 export const PRIMER_DIA = process.env.ATC_DESDE || '2026-11-01';   // primer día a traer de ATC
 const DIAS_A_REFRESCAR = 3;                  // en cada pasada se recalculan los últimos días
 const CADA_MS = 60 * 60e3;
-const VERSION = 4;                           // subir cuando cambia el cálculo: fuerza a recalcular todos los días
+const VERSION = 5;                           // subir cuando cambia el cálculo: fuerza a recalcular todos los días
 
 const SUELDO = ['sueldo', 'adelanto'];
 const RETIRO = ['retiro', 'socio'];          // se mira antes que SUELDO
@@ -259,7 +259,7 @@ export function resumirDia(movs, arqueos, ventas = []) {
     vendido: resumirVentas(ventas),
     ingresos_detalle: movs.filter(x => x.tipo !== 'egreso')
       .sort((a, b) => a.hora.localeCompare(b.hora))
-      .map(({ hora, concepto, comentario, jugador, medio, monto, cat }) => ({ hora, concepto, comentario, jugador, medio, monto, cat })),
+      .map(({ hora, concepto, comentario, jugador, medio, monto, cat, usuario }) => ({ hora, concepto, comentario, jugador, medio, monto, cat, usuario })),
     egresos_detalle: movs.filter(x => x.tipo === 'egreso')
       .map(({ hora, concepto, comentario, monto, cat, medio, usuario }) => ({ hora, concepto, comentario, monto, cat, medio, usuario })),
     notas: movs.filter(x => x.comentario)

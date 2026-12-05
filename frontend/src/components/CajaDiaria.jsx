@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { getCajaDiaria, actualizarCajaDiaria } from '../api/egresos';
 import { fmtARS, fmtMix, todayStr, cap, labelStyle } from '../utils/config';
+import { useAlquiler, AlquilerTarjeta, AlquilerDetalle } from './AlquilerCiclo';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const DIAS  = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
@@ -159,6 +160,8 @@ export default function CajaDiaria() {
   const [tick,    setTick]    = useState(0);
   const [abierto, setAbierto] = useState(null);
   const [trayendo, setTrayendo] = useState(false);
+  const [verAlquiler, setVerAlquiler] = useState(false);
+  const alq = useAlquiler(token);
 
   useEffect(() => {
     getCajaDiaria(token, mes)
@@ -210,7 +213,11 @@ export default function CajaDiaria() {
           <Tarjeta titulo="Resultado del mes" valor={fmtARS(t.resultado)}
             sub={t.diferencias_caja ? `Diferencias de caja ${fmtARS(t.diferencias_caja)}` : 'Sin diferencias de caja'}
             fondo="linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)" />
+          {alq.data && <AlquilerTarjeta data={alq.data} abierto={verAlquiler} onClick={() => setVerAlquiler(v => !v)} />}
         </div>
+
+        {alq.error && <p className="error">{alq.error}</p>}
+        {verAlquiler && alq.data && <AlquilerDetalle data={alq.data} />}
 
         {data.dias.length === 0 && <p style={{ color: 'var(--muted)' }}>No hay movimientos en este mes.</p>}
 

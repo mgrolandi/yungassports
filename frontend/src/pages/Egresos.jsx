@@ -10,7 +10,6 @@ import {
 } from '../utils/config';
 import GastosMes from '../components/GastosMes';
 import CajaDiaria from '../components/CajaDiaria';
-import AlquilerCiclo from '../components/AlquilerCiclo';
 
 export default function Egresos() {
   const { token } = useAuth();
@@ -136,8 +135,6 @@ export default function Egresos() {
         <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 800 }}>⚽ Yungas Sports</h2>
         <p style={{ margin: '.2rem 0 0', color: 'var(--muted)', fontSize: '.85rem' }}>Gastos del club · {SOCIOS.join(' · ')}</p>
       </div>
-
-      <AlquilerCiclo />
 
       <CajaDiaria />
 

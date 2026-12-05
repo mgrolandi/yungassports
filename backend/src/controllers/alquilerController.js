@@ -2,8 +2,9 @@ import { query } from '../utils/db.js';
 import { DIA_ALQUILER, PALABRAS_JUNTA_ALQUILER, PALABRAS_PAGO_ALQUILER } from '../config.js';
 
 // Ciclos del alquiler: del día DIA_ALQUILER de un mes al día anterior al DIA_ALQUILER del mes siguiente.
-// En cada ciclo se suma lo que se fue juntando (movimientos de caja que dicen "cheque") y lo que se pagó
-// (los que dicen "Néstor", más los egresos de fuera de caja con concepto alquiler).
+// En cada ciclo se suma lo que se fue juntando (movimientos de caja que dicen "cheque", sean ingresos o
+// egresos de la caja de ATC) y lo que se pagó (los que dicen "Néstor", más los egresos de fuera de caja
+// con concepto alquiler).
 
 const CICLOS_HISTORIA = 6;
 const r0 = v => Math.round((Number(v) || 0) * 100) / 100 || 0;
@@ -41,7 +42,8 @@ export async function getAlquiler(_req, res, next) {
     const desde = diaDeCorte(ya, ma, -CICLOS_HISTORIA);
 
     const [caja, fuera] = await Promise.all([
-      query(`SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, resumen->'egresos_detalle' AS egresos
+      query(`SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, resumen->'egresos_detalle' AS egresos,
+                    resumen->'ingresos_detalle' AS ingresos
              FROM caja_diaria WHERE fecha >= $1::date ORDER BY fecha`, [desde]),
       query(`SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, descripcion, monto::float AS monto, monto_usd::float AS monto_usd,
                     origen, cuenta, socio
@@ -55,11 +57,20 @@ export async function getAlquiler(_req, res, next) {
     };
 
     for (const d of caja.rows) {
+      // Ingresos de caja que dicen "cheque": la plata que entra y se aparta para el alquiler
+      for (const e of d.ingresos || []) {
+        const txt = `${e.concepto} ${e.comentario || ''}`.toLowerCase();
+        if (!palabra(txt, PALABRAS_JUNTA_ALQUILER) || palabra(txt, PALABRAS_PAGO_ALQUILER) || !(e.monto > 0)) continue;
+        const c = ciclo(d.fecha);
+        c.juntas.push({ fecha: d.fecha, hora: e.hora, detalle: [e.concepto, e.comentario].filter(Boolean).join(' · '), monto: r0(e.monto),
+          de: 'Ingreso caja ATC', medio: e.medio || '', usuario: e.usuario || '' });
+        c.juntado = r0(c.juntado + e.monto);
+      }
       for (const e of d.egresos || []) {
         if (e.cat !== 'alquiler') continue;
         const txt = `${e.concepto} ${e.comentario || ''}`.toLowerCase();
         const mov = { fecha: d.fecha, hora: e.hora, detalle: [e.concepto, e.comentario].filter(Boolean).join(' · '), monto: r0(-e.monto),
-          de: 'Caja ATC', medio: e.medio || '', usuario: e.usuario || '' };
+          de: 'Egreso caja ATC', medio: e.medio || '', usuario: e.usuario || '' };
         if (palabra(txt, PALABRAS_JUNTA_ALQUILER) && !palabra(txt, PALABRAS_PAGO_ALQUILER)) {
           const c = ciclo(d.fecha); c.juntas.push(mov); c.juntado = r0(c.juntado + mov.monto);
         } else {
@@ -74,6 +85,7 @@ export async function getAlquiler(_req, res, next) {
       c.pagado = r0(c.pagado + e.monto); c.pagado_usd = r0(c.pagado_usd + e.monto_usd);
     }
 
+    for (const c of Object.values(ciclos)) c.juntas.sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
     const lista = Object.values(ciclos).sort((a, b) => b.inicio.localeCompare(a.inicio));
     const actualC = ciclos[actual] || { inicio: actual, fin: finCiclo(actual), juntado: 0, pagado: 0, pagado_usd: 0, juntas: [], pagos: [] };
     // Referencia: el último alquiler pagado (ciclo anterior con pagos)
