@@ -58,7 +58,7 @@ export async function getAlquiler(_req, res, next) {
 
     for (const d of caja.rows) {
       // Ingresos de caja cobrados con medio de pago "Cheque" en ATC: entran directo a la cuenta del
-      // locador y van para el alquiler. También los que dicen "cheque" en el concepto o comentario.
+      // locador y van para el alquiler. También los que dicen "cheque" o "alquiler" (p. ej. "alquiler a cuenta").
       for (const e of d.ingresos || []) {
         const txt = `${e.concepto} ${e.comentario || ''}`.toLowerCase();
         const esCheque = e.medio === 'cheque' || (palabra(txt, PALABRAS_JUNTA_ALQUILER) && !palabra(txt, PALABRAS_PAGO_ALQUILER));

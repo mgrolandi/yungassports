@@ -56,7 +56,7 @@ export function AlquilerDetalle({ data }) {
     <div style={{ border: '1px solid var(--border)', borderRadius: '.75rem', padding: '.75rem', marginBottom: '.9rem', fontSize: '.86rem' }}>
       <p style={{ ...labelStyle, marginTop: 0 }}>Alquiler · del {data.dia} al {data.dia} de cada mes</p>
       <p style={{ margin: '0 0 .4rem' }}>
-        Juntando para el alquiler del {fMes(a.fin)}: <b>{fmtARS(a.juntado)}</b> · del {fCorta(a.inicio)} a hoy ({fCorta(data.hoy)}) · {a.juntas.length} cobro{a.juntas.length === 1 ? '' : 's'} con cheque
+        Juntando para el alquiler del {fMes(a.fin)}: <b>{fmtARS(a.juntado)}</b> · del {fCorta(a.inicio)} a hoy ({fCorta(data.hoy)}) · {a.juntas.length} movimiento{a.juntas.length === 1 ? '' : 's'} (cheque o alquiler a cuenta)
       </p>
       {pct != null && (
         <>
