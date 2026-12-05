@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { getCajaDiaria, actualizarCajaDiaria } from '../api/egresos';
 import { fmtARS, fmtMix, todayStr, cap, labelStyle } from '../utils/config';
+import { useAlquiler, AlquilerTarjeta, AlquilerDetalle } from './AlquilerCiclo';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const DIAS  = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
@@ -14,7 +15,7 @@ const mesLargo  = m => `${MESES[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 const diaLargo  = f => { const d = new Date(f + 'T12:00:00'); return `${cap(DIAS[d.getDay()])} ${d.getDate()}`; };
 const hora      = iso => iso ? new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : '';
 const fmtHoras  = h => `${String(h).replace('.', ',')} h`;
-const MEDIOS    = { efectivo: 'Efectivo', transferencia: 'Transferencia', mp: 'MP', cuenta_corriente: 'Cta. cte.' };
+const MEDIOS    = { efectivo: 'Efectivo', transferencia: 'Transferencia', mp: 'MP', cheque: 'Cheque', cuenta_corriente: 'Cta. cte.' };
 
 function Fila({ label, valor, fuerte, color, sangria }) {
   return (
@@ -66,6 +67,7 @@ function Detalle({ d }) {
         <Fila label="Efectivo" valor={fmtARS(c.ingresos.efectivo)} />
         <Fila label="Transferencia" valor={fmtARS(c.ingresos.transferencia)} />
         <Fila label="Mercado Pago" valor={fmtARS(c.ingresos.mp)} />
+        {c.ingresos.cheque > 0 && <Fila label="Cheque (cuenta del locador, para el alquiler)" valor={fmtARS(c.ingresos.cheque)} />}
         {c.ingresos.cuenta_corriente > 0 && <Fila label="Cuenta corriente (no cobrado)" valor={fmtARS(c.ingresos.cuenta_corriente)} />}
         <Fila label="Total cobrado" valor={fmtARS(c.ingresos.total)} fuerte />
         {c.ingresos_detalle?.length > 0 && (
@@ -159,6 +161,8 @@ export default function CajaDiaria() {
   const [tick,    setTick]    = useState(0);
   const [abierto, setAbierto] = useState(null);
   const [trayendo, setTrayendo] = useState(false);
+  const [verAlquiler, setVerAlquiler] = useState(false);
+  const alq = useAlquiler(token);
 
   useEffect(() => {
     getCajaDiaria(token, mes)
@@ -210,7 +214,11 @@ export default function CajaDiaria() {
           <Tarjeta titulo="Resultado del mes" valor={fmtARS(t.resultado)}
             sub={t.diferencias_caja ? `Diferencias de caja ${fmtARS(t.diferencias_caja)}` : 'Sin diferencias de caja'}
             fondo="linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)" />
+          {alq.data && <AlquilerTarjeta data={alq.data} abierto={verAlquiler} onClick={() => setVerAlquiler(v => !v)} />}
         </div>
+
+        {alq.error && <p className="error">{alq.error}</p>}
+        {verAlquiler && alq.data && <AlquilerDetalle data={alq.data} />}
 
         {data.dias.length === 0 && <p style={{ color: 'var(--muted)' }}>No hay movimientos en este mes.</p>}
 

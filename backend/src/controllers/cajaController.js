@@ -43,6 +43,7 @@ export async function getCajaDiaria(req, res, next) {
       efectivo:      sum(d => d.caja?.ingresos.efectivo),
       transferencia: sum(d => d.caja?.ingresos.transferencia),
       mp:            sum(d => d.caja?.ingresos.mp),
+      cheque:        sum(d => d.caja?.ingresos.cheque),
       egresos_caja:  sum(d => d.caja?.egresos.total),
       retiros:       sum(d => d.caja?.retiros),
       fuera_caja:    sum(d => d.fuera_total),
