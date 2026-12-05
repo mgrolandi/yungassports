@@ -15,7 +15,7 @@ const OFFSET_MS = (3 + CORTE_HORA) * 3600e3; // UTC -> día operativo
 export const PRIMER_DIA = process.env.ATC_DESDE || '2026-11-01';   // primer día a traer de ATC
 const DIAS_A_REFRESCAR = 3;                  // en cada pasada se recalculan los últimos días
 const CADA_MS = 60 * 60e3;
-const VERSION = 5;                           // subir cuando cambia el cálculo: fuerza a recalcular todos los días
+const VERSION = 6;                           // subir cuando cambia el cálculo: fuerza a recalcular todos los días
 
 const SUELDO = ['sueldo', 'adelanto'];
 const RETIRO = ['retiro', 'socio'];          // se mira antes que SUELDO
@@ -23,7 +23,7 @@ const NOMBRES_SOCIOS = SOCIOS.map(s => s.toLowerCase());
 const MERCADERIA = ['bebida', 'papas', 'mercader', 'reposic', 'snack', 'proveedor', 'discomef', 'coca', 'hielo'];
 const ARQUEO = ['error', 'errror', 'eror', 'sobra', 'vuelto', 'de mas', 'de más', 'mal cargad'];
 const MEDIOS = { cash: 'efectivo', transfer: 'transferencia', mercado_pago: 'mp', debit: 'transferencia',
-  credit: 'transferencia', check: 'transferencia', current_account: 'cuenta_corriente' };
+  credit: 'transferencia', check: 'cheque', current_account: 'cuenta_corriente' };
 
 export const configurado = () => Boolean(process.env.ATC_EMAIL && process.env.ATC_CLAVE && process.env.ATC_CLUB_ID);
 
@@ -219,13 +219,15 @@ export function resumirDia(movs, arqueos, ventas = []) {
   const egreso = cat => r0(-suma(x => x.tipo === 'egreso' && x.cat === cat));
   const ingresos = {
     efectivo: cobrado('efectivo'), transferencia: cobrado('transferencia'), mp: cobrado('mp'),
+    // "Cheque": la plata entra directo a la cuenta del locador (va para el alquiler)
+    cheque: cobrado('cheque'),
     cuenta_corriente: cobrado('cuenta_corriente'),
     turnos: suma(x => x.tipo === 'ingreso' && x.cat === 'turnos'),
     senas: suma(x => x.tipo === 'ingreso' && x.cat === 'senas'),
     cantina: suma(x => x.tipo === 'ingreso' && x.cat === 'cantina'),
     clases: suma(x => x.tipo === 'ingreso' && x.cat === 'clases'),
   };
-  ingresos.total = r0(ingresos.efectivo + ingresos.transferencia + ingresos.mp);
+  ingresos.total = r0(ingresos.efectivo + ingresos.transferencia + ingresos.mp + ingresos.cheque);
   const egresos = { alquiler: egreso('alquiler'), sueldos: egreso('sueldos'), gastos: egreso('gastos'), mercaderia: egreso('mercaderia') };
   egresos.total = r0(egresos.alquiler + egresos.sueldos + egresos.gastos + egresos.mercaderia);
   const retiros = egreso('retiros');

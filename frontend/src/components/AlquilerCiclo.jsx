@@ -4,7 +4,7 @@ import { getAlquiler } from '../api/egresos';
 import { fmtARS, fmtMix, labelStyle } from '../utils/config';
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-const MEDIOS = { efectivo: 'Efectivo', transferencia: 'Transferencia', mp: 'MP', cuenta_corriente: 'Cta. cte.' };
+const MEDIOS = { efectivo: 'Efectivo', transferencia: 'Transferencia', mp: 'MP', cheque: 'Cheque', cuenta_corriente: 'Cta. cte.' };
 // "Transferencia · cargó Encargado"
 const extra = m => [MEDIOS[m.medio] || m.medio, m.usuario && `cargó ${m.usuario}`].filter(Boolean).join(' · ');
 const fCorta = f => `${Number(f.slice(8, 10))}/${Number(f.slice(5, 7))}`;
@@ -56,7 +56,7 @@ export function AlquilerDetalle({ data }) {
     <div style={{ border: '1px solid var(--border)', borderRadius: '.75rem', padding: '.75rem', marginBottom: '.9rem', fontSize: '.86rem' }}>
       <p style={{ ...labelStyle, marginTop: 0 }}>Alquiler · del {data.dia} al {data.dia} de cada mes</p>
       <p style={{ margin: '0 0 .4rem' }}>
-        Juntando para el alquiler del {fMes(a.fin)}: <b>{fmtARS(a.juntado)}</b> · del {fCorta(a.inicio)} a hoy ({fCorta(data.hoy)}) · {a.juntas.length} movimiento{a.juntas.length === 1 ? '' : 's'} con "cheque"
+        Juntando para el alquiler del {fMes(a.fin)}: <b>{fmtARS(a.juntado)}</b> · del {fCorta(a.inicio)} a hoy ({fCorta(data.hoy)}) · {a.juntas.length} cobro{a.juntas.length === 1 ? '' : 's'} con cheque
       </p>
       {pct != null && (
         <>

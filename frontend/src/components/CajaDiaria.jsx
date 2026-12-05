@@ -15,7 +15,7 @@ const mesLargo  = m => `${MESES[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 const diaLargo  = f => { const d = new Date(f + 'T12:00:00'); return `${cap(DIAS[d.getDay()])} ${d.getDate()}`; };
 const hora      = iso => iso ? new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : '';
 const fmtHoras  = h => `${String(h).replace('.', ',')} h`;
-const MEDIOS    = { efectivo: 'Efectivo', transferencia: 'Transferencia', mp: 'MP', cuenta_corriente: 'Cta. cte.' };
+const MEDIOS    = { efectivo: 'Efectivo', transferencia: 'Transferencia', mp: 'MP', cheque: 'Cheque', cuenta_corriente: 'Cta. cte.' };
 
 function Fila({ label, valor, fuerte, color, sangria }) {
   return (
@@ -67,6 +67,7 @@ function Detalle({ d }) {
         <Fila label="Efectivo" valor={fmtARS(c.ingresos.efectivo)} />
         <Fila label="Transferencia" valor={fmtARS(c.ingresos.transferencia)} />
         <Fila label="Mercado Pago" valor={fmtARS(c.ingresos.mp)} />
+        {c.ingresos.cheque > 0 && <Fila label="Cheque (cuenta del locador, para el alquiler)" valor={fmtARS(c.ingresos.cheque)} />}
         {c.ingresos.cuenta_corriente > 0 && <Fila label="Cuenta corriente (no cobrado)" valor={fmtARS(c.ingresos.cuenta_corriente)} />}
         <Fila label="Total cobrado" valor={fmtARS(c.ingresos.total)} fuerte />
         {c.ingresos_detalle?.length > 0 && (

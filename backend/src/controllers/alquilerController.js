@@ -57,10 +57,12 @@ export async function getAlquiler(_req, res, next) {
     };
 
     for (const d of caja.rows) {
-      // Ingresos de caja que dicen "cheque": la plata que entra y se aparta para el alquiler
+      // Ingresos de caja cobrados con medio de pago "Cheque" en ATC: entran directo a la cuenta del
+      // locador y van para el alquiler. También los que dicen "cheque" en el concepto o comentario.
       for (const e of d.ingresos || []) {
         const txt = `${e.concepto} ${e.comentario || ''}`.toLowerCase();
-        if (!palabra(txt, PALABRAS_JUNTA_ALQUILER) || palabra(txt, PALABRAS_PAGO_ALQUILER) || !(e.monto > 0)) continue;
+        const esCheque = e.medio === 'cheque' || (palabra(txt, PALABRAS_JUNTA_ALQUILER) && !palabra(txt, PALABRAS_PAGO_ALQUILER));
+        if (!esCheque || !(e.monto > 0)) continue;
         const c = ciclo(d.fecha);
         c.juntas.push({ fecha: d.fecha, hora: e.hora, detalle: [e.concepto, e.comentario].filter(Boolean).join(' · '), monto: r0(e.monto),
           de: 'Ingreso caja ATC', medio: e.medio || '', usuario: e.usuario || '' });
