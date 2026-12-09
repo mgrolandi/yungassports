@@ -42,17 +42,21 @@ function Tarjeta({ titulo, valor, sub, fondo, onClick, activa }) {
 // de fuera de caja con concepto empleados. En ATC el empleado sale del nombre en el concepto o comentario.
 const ALIAS_EMPLEADOS = { Ale: ['ale'], Agustin: ['agustin', 'agustín'], Elena: ['elena'], Tomy: ['tomy', 'tomi', 'tomás', 'tomas'] };
 const LETRA = 'a-z0-9áéíóúüñ';
+// Vigilancia: se paga como gasto, pero se muestra con los empleados
+const SEGURIDAD = ['vigilancia', 'vigilante', 'policia', 'policía', 'seguridad', 'adicional'];
+const esSeguridad = txt => SEGURIDAD.some(k => txt.toLowerCase().includes(k));
 const quienEs = txt => {
   const t = txt.toLowerCase();
+  if (esSeguridad(t)) return 'Seguridad';
   return Object.keys(ALIAS_EMPLEADOS).find(n => ALIAS_EMPLEADOS[n].some(a => new RegExp(`(^|[^${LETRA}])${a}([^${LETRA}]|$)`).test(t))) || 'Otro';
 };
 function egresosEmpleados(dias) {
   const movs = [
-    ...dias.flatMap(d => (d.caja?.egresos_detalle || []).filter(e => e.cat === 'sueldos').map((e, i) => ({
+    ...dias.flatMap(d => (d.caja?.egresos_detalle || []).filter(e => e.cat === 'sueldos' || (['gastos', 'sueldos'].includes(e.cat) && esSeguridad(`${e.concepto} ${e.comentario || ''}`))).map((e, i) => ({
       key: `${d.fecha}c${i}`, fecha: d.fecha, empleado: quienEs(`${e.concepto} ${e.comentario || ''}`),
       texto: `${e.concepto}${e.comentario ? ` (${e.comentario})` : ''}`, de: 'Caja ATC', monto: -e.monto, monto_usd: 0 }))),
-    ...dias.flatMap(d => (d.fuera_caja || []).filter(e => e.categoria === 'empleados' && !e.no_es_gasto).map(e => ({
-      key: `f${e.id}`, fecha: d.fecha, empleado: e.empleado || 'Otro',
+    ...dias.flatMap(d => (d.fuera_caja || []).filter(e => !e.no_es_gasto && (e.categoria === 'empleados' || esSeguridad(e.descripcion || ''))).map(e => ({
+      key: `f${e.id}`, fecha: d.fecha, empleado: e.categoria !== 'empleados' ? 'Seguridad' : e.empleado || 'Otro',
       texto: e.descripcion || 'Sueldo / adelanto', de: e.origen === 'club' ? `Club (${e.cuenta})` : e.socio, monto: e.monto, monto_usd: e.monto_usd || 0 }))),
   ];
   const por = {};
@@ -69,7 +73,7 @@ function ListaEmpleados({ emp }) {
   return (
     <div style={{ background: 'var(--surface2)', borderRadius: '1rem', padding: '.8rem 1rem', marginBottom: '.9rem' }}>
       <p style={{ margin: '0 0 .5rem', fontSize: '.75rem', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.05em', fontWeight: 600 }}>
-        Empleados del mes · por cada uno
+        Empleados y seguridad del mes · por cada uno
       </p>
       {emp.lista.length === 0 && <p style={{ margin: 0, color: 'var(--muted)', fontSize: '.85rem' }}>No hay pagos a empleados este mes.</p>}
       {emp.lista.map(x => (
@@ -400,7 +404,7 @@ export default function CajaDiaria() {
           <Tarjeta titulo="Egresos fuera de caja" valor={fmtMix(t.fuera_caja, t.fuera_caja_usd)}
             fondo="linear-gradient(135deg, #f43f5e 0%, #e11d48 100%)"
             onClick={() => setLista(l => l === 'fuera' ? null : 'fuera')} activa={lista === 'fuera'} />
-          <Tarjeta titulo="Empleados" valor={fmtMix(emp.total, emp.total_usd)} sub={`${emp.lista.filter(x => x.empleado !== 'Otro').length} empleados · sueldos y adelantos`}
+          <Tarjeta titulo="Empleados" valor={fmtMix(emp.total, emp.total_usd)} sub={`${emp.lista.filter(x => !['Otro', 'Seguridad'].includes(x.empleado)).length} empleados · sueldos, adelantos y seguridad`}
             fondo="linear-gradient(135deg, #14b8a6 0%, #0d9488 100%)"
             onClick={() => setLista(l => l === 'empleados' ? null : 'empleados')} activa={lista === 'empleados'} />
           <Tarjeta titulo="Resultado del mes" valor={fmtARS(t.resultado)}
