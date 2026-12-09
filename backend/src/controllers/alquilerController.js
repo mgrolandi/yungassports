@@ -97,3 +97,29 @@ export async function getAlquiler(_req, res, next) {
       anteriores: lista.filter(c => c.inicio < actual) });
   } catch (err) { next(err); }
 }
+
+// GET /api/egresos/alquiler/periodo?desde=YYYY-MM-DD&hasta=YYYY-MM-DD
+// Período cargado a mano: los ingresos de caja anotados como cheque (medio de pago Cheque o que dicen
+// "cheque") entre esas fechas, con el total.
+export async function getAlquilerPeriodo(req, res, next) {
+  const esFecha = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+  const { desde, hasta } = req.query;
+  if (!esFecha(desde) || !esFecha(hasta) || desde > hasta) return res.status(400).json({ error: 'Poné fecha desde y hasta' });
+  try {
+    const { rows } = await query(`SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, resumen->'ingresos_detalle' AS ingresos
+             FROM caja_diaria WHERE fecha BETWEEN $1 AND $2 ORDER BY fecha`, [desde, hasta]);
+    const p = { desde, hasta, total: 0, cheques: [] };
+    for (const d of rows) {
+      for (const e of d.ingresos || []) {
+        const txt = `${e.concepto} ${e.comentario || ''}`.toLowerCase();
+        const esCheque = e.medio === 'cheque' || (palabra(txt, PALABRAS_JUNTA_ALQUILER) && !palabra(txt, PALABRAS_PAGO_ALQUILER));
+        if (!esCheque || !(e.monto > 0)) continue;
+        p.cheques.push({ fecha: d.fecha, hora: e.hora, detalle: [e.concepto, e.comentario].filter(Boolean).join(' · '), monto: r0(e.monto),
+          medio: e.medio || '', usuario: e.usuario || '' });
+        p.total = r0(p.total + e.monto);
+      }
+    }
+    p.cheques.sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
+    res.json(p);
+  } catch (err) { next(err); }
+}

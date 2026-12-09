@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { getAlquiler } from '../api/egresos';
+import { getAlquiler, getAlquilerPeriodo } from '../api/egresos';
 import { fmtARS, fmtMix, labelStyle } from '../utils/config';
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -48,13 +48,48 @@ export function AlquilerTarjeta({ data, abierto, onClick }) {
   );
 }
 
+// Período cargado a mano: total de ingresos anotados como cheque entre dos fechas
+function BuscarPeriodo() {
+  const { token } = useAuth();
+  const [desde, setDesde] = useState('');
+  const [hasta, setHasta] = useState('');
+  const [res,   setRes]   = useState(null);
+  const [error, setError] = useState('');
+  const [buscando, setBuscando] = useState(false);
+  async function buscar(e) {
+    e.preventDefault();
+    setError(''); setBuscando(true);
+    try { setRes(await getAlquilerPeriodo(token, desde, hasta)); }
+    catch (err) { setError(err.message); setRes(null); }
+    finally { setBuscando(false); }
+  }
+  return (
+    <details style={{ marginTop: '.5rem' }}>
+      <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Buscar por período</summary>
+      <form onSubmit={buscar} style={{ display: 'flex', gap: '.4rem', alignItems: 'end', flexWrap: 'wrap', marginTop: '.4rem' }}>
+        <label style={{ fontSize: '.78rem', color: 'var(--muted)' }}>Desde<br /><input type="date" value={desde} onChange={e => setDesde(e.target.value)} required /></label>
+        <label style={{ fontSize: '.78rem', color: 'var(--muted)' }}>Hasta<br /><input type="date" value={hasta} onChange={e => setHasta(e.target.value)} required /></label>
+        <button className="btn-secondary" disabled={buscando}>{buscando ? 'Buscando…' : 'Buscar'}</button>
+      </form>
+      {error && <p className="error">{error}</p>}
+      {res && (
+        <div style={{ marginTop: '.5rem' }}>
+          <Fila label={<b>Cobrado con cheque del {fCorta(res.desde)} al {fCorta(res.hasta)}</b>} valor={<b>{fmtARS(res.total)}</b>} />
+          {res.cheques.map((m, i) => <Fila key={i} label={`${fCorta(m.fecha)} ${m.hora} · ${m.detalle}${extra(m) ? ` · ${extra(m)}` : ''}`} valor={fmtARS(m.monto)} />)}
+          {!res.cheques.length && <p style={{ margin: '.3rem 0 0', color: 'var(--muted)' }}>No hay ingresos con cheque en ese período.</p>}
+        </div>
+      )}
+    </details>
+  );
+}
+
 export function AlquilerDetalle({ data }) {
   const a = data.actual;
   const meta = data.ultimo_alquiler;
   const pct = meta > 0 ? Math.min(100, Math.round(a.juntado / meta * 100)) : null;
   return (
     <div style={{ border: '1px solid var(--border)', borderRadius: '.75rem', padding: '.75rem', marginBottom: '.9rem', fontSize: '.86rem' }}>
-      <p style={{ ...labelStyle, marginTop: 0 }}>Alquiler · del {data.dia} al {data.dia} de cada mes</p>
+      <p style={{ ...labelStyle, marginTop: 0 }}>Alquiler · del {data.dia} de un mes al {data.dia - 1} del siguiente</p>
       <p style={{ margin: '0 0 .4rem' }}>
         Juntando para el alquiler del {fMes(a.fin)}: <b>{fmtARS(a.juntado)}</b> · del {fCorta(a.inicio)} a hoy ({fCorta(data.hoy)}) · {a.juntas.length} cobro{a.juntas.length === 1 ? '' : 's'} con cheque
       </p>
@@ -98,6 +133,7 @@ export function AlquilerDetalle({ data }) {
           </div>
         </details>
       )}
+      <BuscarPeriodo />
     </div>
   );
 }
