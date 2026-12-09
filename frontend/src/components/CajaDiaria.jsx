@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { getCajaDiaria, actualizarCajaDiaria } from '../api/egresos';
+import { getCajaDiaria, actualizarCajaDiaria, getMp } from '../api/egresos';
 import { fmtARS, fmtMix, todayStr, cap, labelStyle } from '../utils/config';
 import { useAlquiler, AlquilerTarjeta, AlquilerDetalle } from './AlquilerCiclo';
 
@@ -113,15 +113,31 @@ function Porciones({ titulo, partes }) {
   );
 }
 
-function PlataActual({ actual }) {
+const fmtDiaHora = iso => iso ? new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+
+// Saldo de Mercado Pago (se pide aparte para no demorar la caja)
+function useMp(token) {
+  const [mp, setMp] = useState(null);
+  useEffect(() => { getMp(token).then(setMp).catch(e => setMp({ error: e.message })); }, [token]);
+  return mp;
+}
+
+function PlataActual({ actual, token }) {
+  const mp = useMp(token);
   if (!actual) return null;
   const { en_caja: c, fuera_caja: f } = actual;
-  const total = (c?.monto || 0) + (f?.saldo || 0);
+  const mpOk = mp && !mp.error && mp.disponible != null;
+  const total = (c?.monto || 0) + (f?.saldo || 0) + (mpOk ? mp.disponible : 0);
   return (<>
     <div style={{ background: 'var(--surface2)', borderRadius: '1rem', padding: '.9rem 1.1rem', marginBottom: '.6rem',
       display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '.5rem', flexWrap: 'wrap' }}>
-      <span style={{ fontSize: '.78rem', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.05em', fontWeight: 600 }}>Efectivo del club hoy</span>
+      <span style={{ fontSize: '.78rem', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.05em', fontWeight: 600 }}>Plata del club hoy</span>
       <span style={{ fontSize: '1.6rem', fontWeight: 800 }}>{fmtARS(total)}</span>
+      {mpOk && mp.por_acreditar > 0 && (
+        <span style={{ width: '100%', fontSize: '.78rem', color: 'var(--muted)' }}>
+          + {fmtARS(mp.por_acreditar)} que MP acredita hasta el {fmtFechaCorta(mp.acredita_hasta)}
+        </span>
+      )}
     </div>
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(12rem, 1fr))', gap: '.6rem', marginBottom: '.9rem' }}>
       <div style={{ background: 'linear-gradient(135deg, #10b981 0%, #047857 100%)', borderRadius: '1rem', padding: '1.1rem', color: '#fff' }}>
@@ -157,6 +173,15 @@ function PlataActual({ actual }) {
             </div>
           </details>
         )}
+      </div>
+      <div style={{ background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)', borderRadius: '1rem', padding: '1.1rem', color: '#fff' }}>
+        <p style={{ margin: '0 0 .3rem', fontSize: '.72rem', opacity: .85, textTransform: 'uppercase', letterSpacing: '.05em' }}>Mercado Pago</p>
+        <p style={{ margin: 0, fontSize: '1.7rem', fontWeight: 800, lineHeight: 1.1 }}>
+          {!mp ? '…' : mpOk ? fmtARS(mp.disponible) : '—'}
+        </p>
+        <p style={{ margin: '.35rem 0 0', fontSize: '.75rem', opacity: .9 }}>
+          {!mp ? 'Consultando…' : mp.error ? mp.error : `Disponible según MP al ${fmtDiaHora(mp.disponible_al)}${mp.por_acreditar ? ` · por acreditar ${fmtARS(mp.por_acreditar)}` : ''}`}
+        </p>
       </div>
     </div>
   </>);
@@ -327,7 +352,7 @@ export default function CajaDiaria() {
           </p>
         )}
 
-        <PlataActual actual={data.actual} />
+        <PlataActual actual={data.actual} token={token} />
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(9.5rem, 1fr))', gap: '.6rem', marginBottom: '.9rem' }}>
           <Tarjeta titulo="Cobrado en caja" valor={fmtARS(t.cobrado)} sub={`Prom. diario ${fmtARS(t.promedio_diario)}`}

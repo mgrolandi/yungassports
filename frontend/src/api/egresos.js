@@ -20,6 +20,7 @@ export const getAlquiler         = (token)           => apiFetch(`${BASE}/alquil
 export const getCajaDiaria        = (token, mes)      => apiFetch(`${BASE}/caja-diaria?mes=${mes}`, token);
 export const actualizarCajaDiaria = (token)           => apiFetch(`${BASE}/caja-diaria/actualizar`, token, { method: 'POST' });
 
+export const getMp                = (token, forzar)   => apiFetch(`${BASE}/mp${forzar ? '?forzar=1' : ''}`, token);
 export const getMercaderia        = (token, desde, hasta) => apiFetch(`${BASE}/mercaderia?desde=${desde}&hasta=${hasta}`, token);
 
 export async function exportarEgresos(token) {
