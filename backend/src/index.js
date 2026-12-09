@@ -9,7 +9,6 @@ import { apiLimiter }   from './middleware/rateLimiter.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { query }        from './utils/db.js';
 import { iniciarSincronizacionCaja } from './services/atcCaja.js';
-import { iniciarMp } from './services/mpSaldo.js';
 import { SOCIOS } from './config.js';
 
 const app  = express();
@@ -53,5 +52,4 @@ prepararBase()
   .finally(() => {
     app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
     iniciarSincronizacionCaja();   // trae la caja de ATC al arrancar y después cada hora
-    iniciarMp();                   // pide el reporte de liquidaciones de MP (saldo) al arrancar y cada 3 h
   });

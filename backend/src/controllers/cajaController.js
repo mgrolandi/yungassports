@@ -92,7 +92,7 @@ export async function getCajaDiaria(req, res, next) {
 // - fuera_caja: efectivo retirado de la caja de ATC (no es gasto, queda como plata del club)
 //   menos lo que se pagó en efectivo desde Egresos (egresos del club y pagos a socios), desde EFECTIVO_DESDE.
 async function plataActual() {
-  const [ult, ret, sal, det] = await Promise.all([
+  const [ult, ret, sal, det, mp] = await Promise.all([
     query(`SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, resumen->'arqueos' AS arqueos
            FROM caja_diaria WHERE jsonb_array_length(COALESCE(resumen->'arqueos', '[]'::jsonb)) > 0
            ORDER BY fecha DESC LIMIT 1`),
@@ -119,6 +119,15 @@ async function plataActual() {
                     -monto::float, to_char(created_at, 'HH24:MI')
              FROM reintegros WHERE cuenta = 'efectivo' AND fecha >= $1 AND monto > 0
            ) x ORDER BY fecha DESC, hora DESC`, [EFECTIVO_DESDE]),
+    // MP según ATC: cobros con medio MP o transferencia (en Yungas las transferencias entran a MP)
+    // menos lo pagado desde la cuenta MP en Egresos (egresos del club y pagos a socios)
+    query(`SELECT
+             (SELECT COALESCE(SUM((resumen->'ingresos'->>'mp')::numeric + (resumen->'ingresos'->>'transferencia')::numeric), 0)
+                FROM caja_diaria WHERE fecha >= $1)::float AS cobrado,
+             (SELECT COALESCE(SUM(monto), 0) FROM egresos
+               WHERE origen = 'club' AND cuenta = 'mp' AND fecha >= $1)::float AS egresos,
+             (SELECT COALESCE(SUM(monto), 0) FROM reintegros
+               WHERE cuenta = 'mp' AND fecha >= $1)::float AS reintegros`, [EFECTIVO_DESDE]),
   ]);
   let en_caja = null;
   const u = ult.rows[0];
@@ -133,8 +142,10 @@ async function plataActual() {
   }
   const retiros = r0(ret.rows[0].total);
   const { egresos, reintegros } = sal.rows[0];
+  const m = mp.rows[0];
   return {
     en_caja,
+    mp: { cobrado: r0(m.cobrado), pagado: r0(m.egresos + m.reintegros), saldo: r0(m.cobrado - m.egresos - m.reintegros), desde: EFECTIVO_DESDE },
     fuera_caja: { retiros, egresos: r0(egresos), reintegros: r0(reintegros), saldo: r0(retiros - egresos - reintegros), desde: EFECTIVO_DESDE,
       movimientos: det.rows.map(m => ({ ...m, monto: r0(m.monto) })) },
   };
