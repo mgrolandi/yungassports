@@ -95,7 +95,7 @@ export default function Mercaderia() {
                 <b style={{ fontSize: '1.2rem', color: d.total_monto - d.total_comprado >= 0 ? 'var(--green)' : '#e11d48' }}>{fmtARS(d.total_monto - d.total_comprado)}</b></div>
             </div>
             <p style={{ margin: '0 0 .6rem', fontSize: '.78rem', color: 'var(--muted)' }}>
-              Compras = las cargadas en ATC y las de "+ Compra" en Stock (con lo que se pagó). Si en el período se compró para stock que todavía no se vendió, la diferencia sale más baja.
+              Compras = las cargadas en ATC como compra de mercadería. Si en el período se compró para stock que todavía no se vendió, la diferencia sale más baja.
             </p>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 4.5rem 4.5rem 6rem', gap: '.4rem', fontSize: '.7rem', color: 'var(--muted)', textTransform: 'uppercase', padding: '.2rem 0' }}>
               <span>Producto</span><span style={{ textAlign: 'right' }}>Compr.</span><span style={{ textAlign: 'right' }}>Vend.</span><span style={{ textAlign: 'right' }}>Diferencia $</span>

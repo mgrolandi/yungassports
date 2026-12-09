@@ -113,6 +113,55 @@ function Porciones({ titulo, partes }) {
   );
 }
 
+function PlataActual({ actual }) {
+  if (!actual) return null;
+  const { en_caja: c, fuera_caja: f } = actual;
+  const total = (c?.monto || 0) + (f?.saldo || 0);
+  return (<>
+    <div style={{ background: 'var(--surface2)', borderRadius: '1rem', padding: '.9rem 1.1rem', marginBottom: '.6rem',
+      display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '.5rem', flexWrap: 'wrap' }}>
+      <span style={{ fontSize: '.78rem', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.05em', fontWeight: 600 }}>Efectivo del club hoy</span>
+      <span style={{ fontSize: '1.6rem', fontWeight: 800 }}>{fmtARS(total)}</span>
+    </div>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(12rem, 1fr))', gap: '.6rem', marginBottom: '.9rem' }}>
+      <div style={{ background: 'linear-gradient(135deg, #10b981 0%, #047857 100%)', borderRadius: '1rem', padding: '1.1rem', color: '#fff' }}>
+        <p style={{ margin: '0 0 .3rem', fontSize: '.72rem', opacity: .85, textTransform: 'uppercase', letterSpacing: '.05em' }}>Efectivo en caja ahora</p>
+        <p style={{ margin: 0, fontSize: '1.7rem', fontWeight: 800, lineHeight: 1.1 }}>{c ? fmtARS(c.monto) : '—'}</p>
+        {c && (
+          <p style={{ margin: '.35rem 0 0', fontSize: '.75rem', opacity: .9 }}>
+            {c.abierto
+              ? `Turno ${(TURNOS[c.turno] || c.turno || '').toLowerCase()} abierto (${c.responsable}) · lo que calcula ATC`
+              : `Contado al cerrar ${c.hora} (${c.responsable})`}
+          </p>
+        )}
+      </div>
+      <div style={{ background: 'linear-gradient(135deg, #6366f1 0%, #4338ca 100%)', borderRadius: '1rem', padding: '1.1rem', color: '#fff' }}>
+        <p style={{ margin: '0 0 .3rem', fontSize: '.72rem', opacity: .85, textTransform: 'uppercase', letterSpacing: '.05em' }}>Efectivo fuera de caja</p>
+        <p style={{ margin: 0, fontSize: '1.7rem', fontWeight: 800, lineHeight: 1.1 }}>{fmtARS(f.saldo)}</p>
+        <p style={{ margin: '.35rem 0 0', fontSize: '.75rem', opacity: .9 }}>
+          Desde el {fmtFechaCorta(f.desde)}: retiros de caja {fmtARS(f.retiros)} − pagado en efectivo {fmtARS(f.egresos + f.reintegros)}
+        </p>
+        {f.movimientos?.length > 0 && (
+          <details style={{ marginTop: '.5rem', fontSize: '.8rem' }}>
+            <summary style={{ cursor: 'pointer', opacity: .9 }}>Ver detalle ({f.movimientos.length})</summary>
+            <div style={{ marginTop: '.4rem', background: 'rgba(0,0,0,.18)', borderRadius: '.6rem', padding: '.4rem .6rem' }}>
+              {f.movimientos.map((m, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: '.6rem', padding: '.2rem 0',
+                  borderBottom: i < f.movimientos.length - 1 ? '1px solid rgba(255,255,255,.15)' : 'none' }}>
+                  <span>
+                    {fmtFechaCorta(m.fecha)} · {m.tipo === 'retiro' ? 'Retiro ATC' : 'Pagado'} · {m.descripcion}
+                  </span>
+                  <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{m.monto > 0 ? '+' : '−'}{fmtARS(Math.abs(m.monto))}</span>
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
+      </div>
+    </div>
+  </>);
+}
+
 function Detalle({ d }) {
   const c = d.caja;
   const v = c?.vendido;
@@ -277,6 +326,8 @@ export default function CajaDiaria() {
             Falta configurar el usuario de ATC en el servidor (ATC_EMAIL y ATC_CLAVE), por eso no se trae la caja.
           </p>
         )}
+
+        <PlataActual actual={data.actual} />
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(9.5rem, 1fr))', gap: '.6rem', marginBottom: '.9rem' }}>
           <Tarjeta titulo="Cobrado en caja" valor={fmtARS(t.cobrado)} sub={`Prom. diario ${fmtARS(t.promedio_diario)}`}

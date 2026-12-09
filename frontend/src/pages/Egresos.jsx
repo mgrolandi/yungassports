@@ -11,8 +11,6 @@ import {
 import GastosMes from '../components/GastosMes';
 import CajaDiaria from '../components/CajaDiaria';
 import Mercaderia from '../components/Mercaderia';
-import Stock from '../components/Stock';
-import { getStock } from '../api/egresos';
 
 export default function Egresos() {
   const { token } = useAuth();
@@ -33,9 +31,6 @@ export default function Egresos() {
   const [pagina,  setPagina]  = useState(1);
 
   const [seccion, setSeccion] = useState('egresos'); // 'egresos' | 'mercaderia'
-  const [subMerc, setSubMerc] = useState('vendido');  // 'vendido' | 'stock'
-  const [avisosStock, setAvisosStock] = useState([]);
-  useEffect(() => { getStock(token).then(d => setAvisosStock(d.avisos || [])).catch(() => {}); }, [token, seccion]);
 
   useEffect(() => {
     setLoading(true);
@@ -129,11 +124,7 @@ export default function Egresos() {
         <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 800 }}>🥤 Mercadería</h2>
         <button className="btn-secondary" onClick={() => setSeccion('egresos')}>← Volver</button>
       </div>
-      <div className="chip-group" style={{ marginBottom: '1rem' }}>
-        <button type="button" className={`chip ${subMerc === 'vendido' ? 'active' : ''}`} onClick={() => setSubMerc('vendido')}>Lo vendido</button>
-        <button type="button" className={`chip ${subMerc === 'stock' ? 'active' : ''}`} onClick={() => setSubMerc('stock')}>Stock</button>
-      </div>
-      {subMerc === 'stock' ? <Stock /> : <Mercaderia />}
+      <Mercaderia />
     </div>
   );
 
@@ -161,13 +152,6 @@ export default function Egresos() {
         <p style={{ margin: '.2rem 0 0', color: 'var(--muted)', fontSize: '.85rem' }}>Gastos del club · {SOCIOS.join(' · ')}</p>
       </div>
 
-      {avisosStock.length > 0 && (
-        <button onClick={() => { setSeccion('mercaderia'); setSubMerc('stock'); }}
-          style={{ width: '100%', textAlign: 'left', marginBottom: '1rem', background: 'rgba(245,158,11,.12)', border: '1px solid #f59e0b',
-            borderRadius: '.75rem', padding: '.6rem .85rem', color: 'inherit', cursor: 'pointer', fontSize: '.88rem' }}>
-          ⚠ <b>Stock bajo:</b> {avisosStock.slice(0, 4).map(a => `${a.concepto} (${a.aviso})`).join(' · ')}{avisosStock.length > 4 ? ` y ${avisosStock.length - 4} más` : ''}
-        </button>
-      )}
 
       <CajaDiaria />
 

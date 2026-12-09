@@ -80,23 +80,3 @@ CREATE TABLE IF NOT EXISTS caja_diaria (
   actualizado TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Stock de mercadería.
--- Stock actual = último conteo + compras (ATC y cargadas a mano) − ventas de ATC, desde el día del conteo.
-CREATE TABLE IF NOT EXISTS stock_productos (
-  concepto     TEXT          PRIMARY KEY,         -- nombre del producto tal como figura en ATC
-  conteo       NUMERIC(12,2),                     -- unidades contadas
-  conteo_fecha DATE,                              -- el conteo vale al inicio de ese día (antes de abrir)
-  minimo       NUMERIC(12,2) NOT NULL DEFAULT 0,  -- avisar cuando quede esto o menos
-  actualizado  TIMESTAMPTZ   NOT NULL DEFAULT NOW()
-);
-CREATE TABLE IF NOT EXISTS stock_movimientos (
-  id         SERIAL        PRIMARY KEY,
-  concepto   TEXT          NOT NULL,
-  fecha      DATE          NOT NULL,
-  cantidad   NUMERIC(12,2) NOT NULL,              -- compra: positivo; ajuste: + o −
-  monto      NUMERIC(14,2),                       -- lo que se pagó (compras), opcional
-  tipo       TEXT          NOT NULL DEFAULT 'compra',
-  nota       TEXT,
-  usuario    TEXT,
-  created_at TIMESTAMPTZ   NOT NULL DEFAULT NOW()
-);
