@@ -20,6 +20,12 @@ export const getAlquiler         = (token)           => apiFetch(`${BASE}/alquil
 export const getCajaDiaria        = (token, mes)      => apiFetch(`${BASE}/caja-diaria?mes=${mes}`, token);
 export const actualizarCajaDiaria = (token)           => apiFetch(`${BASE}/caja-diaria/actualizar`, token, { method: 'POST' });
 
+export const getMercaderia        = (token, desde, hasta) => apiFetch(`${BASE}/mercaderia?desde=${desde}&hasta=${hasta}`, token);
+export const getStock             = (token)           => apiFetch(`${BASE}/stock`, token);
+export const guardarConteo        = (token, body)     => apiFetch(`${BASE}/stock/conteo`, token, { method: 'PUT', body: JSON.stringify(body) });
+export const crearMovimientoStock = (token, body)     => apiFetch(`${BASE}/stock/movimientos`, token, { method: 'POST', body: JSON.stringify(body) });
+export const borrarMovimientoStock = (token, id)      => apiFetch(`${BASE}/stock/movimientos/${id}`, token, { method: 'DELETE' });
+
 export async function exportarEgresos(token) {
   const res = await fetch(apiUrl(`${BASE}/exportar`), { headers: { Authorization: `Bearer ${token}` } });
   if (!res.ok) throw new Error('No se pudo exportar');

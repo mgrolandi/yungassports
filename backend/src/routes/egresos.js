@@ -10,6 +10,9 @@ import {
 
 import { getCajaDiaria, actualizarCajaDiaria } from '../controllers/cajaController.js';
 import { getAlquiler } from '../controllers/alquilerController.js';
+import {
+  getMercaderia, getStock, guardarConteo, crearMovimientoStock, borrarMovimientoStock,
+} from '../controllers/mercaderiaController.js';
 
 const router = Router();
 router.use(authenticate, soloSocios);
@@ -17,6 +20,12 @@ router.use(authenticate, soloSocios);
 router.get('/caja-diaria',              getCajaDiaria);
 router.get('/alquiler',                 getAlquiler);
 router.post('/caja-diaria/actualizar',  actualizarCajaDiaria);
+
+router.get('/mercaderia',               getMercaderia);
+router.get('/stock',                    getStock);
+router.put('/stock/conteo',             guardarConteo);
+router.post('/stock/movimientos',       crearMovimientoStock);
+router.delete('/stock/movimientos/:id', borrarMovimientoStock);
 
 router.get('/mensuales',                getMes);
 router.put('/mensuales/servicio',       setMontoServicio);

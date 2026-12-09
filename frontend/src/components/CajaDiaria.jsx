@@ -14,6 +14,7 @@ const moverMes  = (m, d) => { const [y, mm] = m.split('-').map(Number); const t 
 const mesLargo  = m => `${MESES[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 const diaLargo  = f => { const d = new Date(f + 'T12:00:00'); return `${cap(DIAS[d.getDay()])} ${d.getDate()}`; };
 const hora      = iso => iso ? new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : '';
+const fmtFechaCorta = f => `${f.slice(8, 10)}/${f.slice(5, 7)}`;
 const fmtHoras  = h => `${String(h).replace('.', ',')} h`;
 const MEDIOS    = { efectivo: 'Efectivo', transferencia: 'Transferencia', mp: 'MP', cheque: 'Cheque', cuenta_corriente: 'Cta. cte.' };
 
@@ -25,12 +26,89 @@ function Fila({ label, valor, fuerte, color, sangria }) {
   );
 }
 
-function Tarjeta({ titulo, valor, sub, fondo }) {
+function Tarjeta({ titulo, valor, sub, fondo, onClick, activa }) {
   return (
-    <div style={{ background: fondo, borderRadius: '1rem', padding: '1rem', color: '#fff' }}>
+    <div onClick={onClick} style={{ background: fondo, borderRadius: '1rem', padding: '1rem', color: '#fff',
+      cursor: onClick ? 'pointer' : 'default', outline: activa ? '3px solid #fff' : 'none', outlineOffset: '-3px' }}>
       <p style={{ margin: '0 0 .3rem', fontSize: '.7rem', opacity: .85, textTransform: 'uppercase', letterSpacing: '.05em' }}>{titulo}</p>
       <p style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, lineHeight: 1.1 }}>{valor}</p>
       {sub && <p style={{ margin: '.3rem 0 0', fontSize: '.75rem', opacity: .9 }}>{sub}</p>}
+      {onClick && <p style={{ margin: '.35rem 0 0', fontSize: '.7rem', opacity: .85 }}>{activa ? 'Ocultar listado ▲' : 'Ver listado ▼'}</p>}
+    </div>
+  );
+}
+
+// Listado de los egresos del mes (de caja o fuera de caja), del más nuevo al más viejo
+function ListaEgresos({ tipo, dias }) {
+  const filas = tipo === 'caja'
+    ? dias.flatMap(d => (d.caja?.egresos_detalle || []).filter(e => e.cat !== 'retiros')
+        .map((e, i) => ({ key: `${d.fecha}${i}`, fecha: d.fecha, hora: e.hora, texto: `${e.concepto}${e.comentario ? ` (${e.comentario})` : ''}`,
+          cat: CAT_EGRESO[e.cat] || e.cat, monto: fmtARS(-e.monto), gris: e.cat === 'ajuste' })))
+    : dias.flatMap(d => (d.fuera_caja || []).map(e => ({ key: `f${e.id}`, fecha: d.fecha, hora: '',
+        texto: `${cap(e.categoria)}${e.empleado ? ` · ${e.empleado}` : ''}${e.descripcion ? ` · ${e.descripcion}` : ''}`,
+        cat: e.origen === 'club' ? `club (${e.cuenta})` : e.socio, monto: fmtMix(e.monto, e.monto_usd), gris: e.no_es_gasto })));
+  return (
+    <div style={{ background: 'var(--surface2)', borderRadius: '1rem', padding: '.8rem 1rem', marginBottom: '.9rem' }}>
+      <p style={{ margin: '0 0 .5rem', fontSize: '.75rem', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.05em', fontWeight: 600 }}>
+        {tipo === 'caja' ? 'Egresos de caja del mes' : 'Egresos fuera de caja del mes'} ({filas.length})
+      </p>
+      {filas.length === 0 && <p style={{ margin: 0, color: 'var(--muted)', fontSize: '.85rem' }}>No hay egresos este mes.</p>}
+      {filas.map(f => (
+        <div key={f.key} style={{ display: 'flex', justifyContent: 'space-between', gap: '.75rem', padding: '.35rem 0', borderBottom: '1px solid var(--border)',
+          fontSize: '.86rem', color: f.gris ? 'var(--muted)' : undefined }}>
+          <span>{fmtFechaCorta(f.fecha)}{f.hora ? ` ${f.hora}` : ''} · {f.texto}
+            <span style={{ display: 'block', fontSize: '.75rem', color: 'var(--muted)' }}>{f.cat}{f.gris ? ' · no se cuenta como gasto' : ''}</span>
+          </span>
+          <span style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{f.monto}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Paleta categórica (validada para fondo oscuro, apta daltonismo): azul, naranja, aqua
+const SERIES = ['#338ced', '#e76624', '#00a888', '#c652a8'];
+
+// Barra segmentada: cada parte su bloque con el % adentro; la leyenda da nombre y monto
+function Porciones({ titulo, partes }) {
+  const ps = partes.filter(p => p.valor > 0);
+  const total = ps.reduce((s, p) => s + p.valor, 0);
+  const [hover, setHover] = useState(null);
+  return (
+    <div style={{ background: 'var(--surface2)', borderRadius: '1rem', padding: '1rem' }}>
+      <p style={{ margin: '0 0 .6rem', fontSize: '.75rem', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.05em', fontWeight: 600 }}>
+        {titulo}
+      </p>
+      {total === 0 ? <p style={{ margin: 0, color: 'var(--muted)', fontSize: '.85rem' }}>Sin datos este mes</p> : (<>
+        <div role="img" aria-label={`${titulo}: ${ps.map(p => `${p.nombre} ${fmtARS(p.valor)} (${Math.round(p.valor / total * 100)}%)`).join(', ')}`}
+          style={{ display: 'flex', gap: '2px', height: '28px' }}>
+          {ps.map((p, i) => {
+            const pct = p.valor / total * 100;
+            return (
+              <div key={p.nombre} title={`${p.nombre}: ${fmtARS(p.valor)} (${Math.round(pct)}%)`}
+                onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}
+                style={{ flexGrow: p.valor, flexBasis: 0, minWidth: '2px', background: p.color, borderRadius: '4px',
+                  display: 'flex', alignItems: 'center', paddingLeft: '.4rem', overflow: 'hidden',
+                  color: '#fff', fontSize: '.78rem', fontWeight: 700, opacity: hover == null || hover === i ? 1 : .55 }}>
+                {pct >= 12 ? `${Math.round(pct)}%` : ''}
+              </div>
+            );
+          })}
+        </div>
+        <div style={{ marginTop: '.6rem', display: 'flex', flexDirection: 'column', gap: '.2rem' }}>
+          {ps.map((p, i) => {
+            const pct = Math.round(p.valor / total * 100);
+            return (
+              <div key={p.nombre} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}
+                style={{ display: 'flex', alignItems: 'center', gap: '.45rem', fontSize: '.85rem' }}>
+                <span style={{ width: '.7rem', height: '.7rem', borderRadius: '3px', background: p.color, flexShrink: 0 }} />
+                <span style={{ flex: 1 }}>{p.nombre}{pct < 12 ? ` · ${pct}%` : ''}</span>
+                <span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{fmtARS(p.valor)}</span>
+              </div>
+            );
+          })}
+        </div>
+      </>)}
     </div>
   );
 }
@@ -162,6 +240,7 @@ export default function CajaDiaria() {
   const [abierto, setAbierto] = useState(null);
   const [trayendo, setTrayendo] = useState(false);
   const [verAlquiler, setVerAlquiler] = useState(false);
+  const [lista,   setLista]   = useState(null);   // listado de egresos abierto: 'caja' | 'fuera' | null
   const alq = useAlquiler(token);
 
   useEffect(() => {
@@ -208,9 +287,11 @@ export default function CajaDiaria() {
             sub={t.accesorios ? `Incluye accesorios ${fmtARS(t.accesorios)}` : null}
             fondo="linear-gradient(135deg, #a855f7 0%, #9333ea 100%)" />
           <Tarjeta titulo="Egresos de caja" valor={fmtARS(t.egresos_caja)} sub={t.retiros ? `+ retiros ${fmtARS(t.retiros)}` : null}
-            fondo="linear-gradient(135deg, #f59e0b 0%, #d97706 100%)" />
+            fondo="linear-gradient(135deg, #f59e0b 0%, #d97706 100%)"
+            onClick={() => setLista(l => l === 'caja' ? null : 'caja')} activa={lista === 'caja'} />
           <Tarjeta titulo="Egresos fuera de caja" valor={fmtMix(t.fuera_caja, t.fuera_caja_usd)}
-            fondo="linear-gradient(135deg, #f43f5e 0%, #e11d48 100%)" />
+            fondo="linear-gradient(135deg, #f43f5e 0%, #e11d48 100%)"
+            onClick={() => setLista(l => l === 'fuera' ? null : 'fuera')} activa={lista === 'fuera'} />
           <Tarjeta titulo="Resultado del mes" valor={fmtARS(t.resultado)}
             sub={t.diferencias_caja ? `Diferencias de caja ${fmtARS(t.diferencias_caja)}` : 'Sin diferencias de caja'}
             fondo="linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)" />
@@ -219,6 +300,21 @@ export default function CajaDiaria() {
 
         {alq.error && <p className="error">{alq.error}</p>}
         {verAlquiler && alq.data && <AlquilerDetalle data={alq.data} />}
+        {lista && <ListaEgresos tipo={lista} dias={data.dias} />}
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(15rem, 1fr))', gap: '.6rem', marginBottom: '.9rem' }}>
+          <Porciones titulo="Canchas vs cantina (lo vendido)" partes={[
+            { nombre: 'Canchas', valor: t.canchas, color: SERIES[0] },
+            { nombre: t.accesorios ? 'Cantina y accesorios' : 'Cantina', valor: t.cantina + t.accesorios, color: SERIES[1] },
+            { nombre: 'Clases', valor: t.clases, color: SERIES[2] },
+          ]} />
+          <Porciones titulo="Cómo se cobró" partes={[
+            { nombre: 'Efectivo', valor: t.efectivo, color: SERIES[0] },
+            { nombre: 'Mercado Pago', valor: t.mp, color: SERIES[1] },
+            { nombre: 'Transferencia', valor: t.transferencia, color: SERIES[2] },
+            { nombre: 'Cheque', valor: t.cheque || 0, color: SERIES[3] },
+          ]} />
+        </div>
 
         {data.dias.length === 0 && <p style={{ color: 'var(--muted)' }}>No hay movimientos en este mes.</p>}
 
