@@ -9,7 +9,7 @@ import {
 } from '../controllers/mensualesController.js';
 
 import { getCajaDiaria, actualizarCajaDiaria } from '../controllers/cajaController.js';
-import { getAlquiler } from '../controllers/alquilerController.js';
+import { getAlquiler, getAlquilerPeriodo } from '../controllers/alquilerController.js';
 import { getMercaderia } from '../controllers/mercaderiaController.js';
 
 const router = Router();
@@ -17,6 +17,7 @@ router.use(authenticate, soloSocios);
 
 router.get('/caja-diaria',              getCajaDiaria);
 router.get('/alquiler',                 getAlquiler);
+router.get('/alquiler/periodo',         getAlquilerPeriodo);
 router.post('/caja-diaria/actualizar',  actualizarCajaDiaria);
 
 router.get('/mercaderia',               getMercaderia);
