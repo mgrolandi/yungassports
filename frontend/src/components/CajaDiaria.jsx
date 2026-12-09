@@ -40,11 +40,11 @@ function Tarjeta({ titulo, valor, sub, fondo, onClick, activa }) {
 // Listado de los egresos del mes (de caja o fuera de caja), del más nuevo al más viejo
 // Sueldos y adelantos del mes por empleado: egresos de caja de ATC (categoría sueldo) y egresos
 // de fuera de caja con concepto empleados. En ATC el empleado sale del nombre en el concepto o comentario.
-const ALIAS_EMPLEADOS = { Agustin: ['agustin', 'agustín'], Ale: ['ale'], Elena: ['elena'], Tomy: ['tomy', 'tomi', 'tomás', 'tomas'] };
+const ALIAS_EMPLEADOS = { Ale: ['ale'], Agustin: ['agustin', 'agustín'], Elena: ['elena'], Tomy: ['tomy', 'tomi', 'tomás', 'tomas'] };
 const LETRA = 'a-z0-9áéíóúüñ';
 const quienEs = txt => {
   const t = txt.toLowerCase();
-  return Object.keys(ALIAS_EMPLEADOS).find(n => ALIAS_EMPLEADOS[n].some(a => new RegExp(`(^|[^${LETRA}])${a}([^${LETRA}]|$)`).test(t))) || 'Otros';
+  return Object.keys(ALIAS_EMPLEADOS).find(n => ALIAS_EMPLEADOS[n].some(a => new RegExp(`(^|[^${LETRA}])${a}([^${LETRA}]|$)`).test(t))) || 'Otro';
 };
 function egresosEmpleados(dias) {
   const movs = [
@@ -52,7 +52,7 @@ function egresosEmpleados(dias) {
       key: `${d.fecha}c${i}`, fecha: d.fecha, empleado: quienEs(`${e.concepto} ${e.comentario || ''}`),
       texto: `${e.concepto}${e.comentario ? ` (${e.comentario})` : ''}`, de: 'Caja ATC', monto: -e.monto, monto_usd: 0 }))),
     ...dias.flatMap(d => (d.fuera_caja || []).filter(e => e.categoria === 'empleados' && !e.no_es_gasto).map(e => ({
-      key: `f${e.id}`, fecha: d.fecha, empleado: e.empleado && e.empleado !== 'Otro' ? e.empleado : 'Otros',
+      key: `f${e.id}`, fecha: d.fecha, empleado: e.empleado || 'Otro',
       texto: e.descripcion || 'Sueldo / adelanto', de: e.origen === 'club' ? `Club (${e.cuenta})` : e.socio, monto: e.monto, monto_usd: e.monto_usd || 0 }))),
   ];
   const por = {};
@@ -400,7 +400,7 @@ export default function CajaDiaria() {
           <Tarjeta titulo="Egresos fuera de caja" valor={fmtMix(t.fuera_caja, t.fuera_caja_usd)}
             fondo="linear-gradient(135deg, #f43f5e 0%, #e11d48 100%)"
             onClick={() => setLista(l => l === 'fuera' ? null : 'fuera')} activa={lista === 'fuera'} />
-          <Tarjeta titulo="Empleados" valor={fmtMix(emp.total, emp.total_usd)} sub={`${emp.lista.filter(x => x.empleado !== 'Otros').length} empleados · sueldos y adelantos`}
+          <Tarjeta titulo="Empleados" valor={fmtMix(emp.total, emp.total_usd)} sub={`${emp.lista.filter(x => x.empleado !== 'Otro').length} empleados · sueldos y adelantos`}
             fondo="linear-gradient(135deg, #14b8a6 0%, #0d9488 100%)"
             onClick={() => setLista(l => l === 'empleados' ? null : 'empleados')} activa={lista === 'empleados'} />
           <Tarjeta titulo="Resultado del mes" valor={fmtARS(t.resultado)}
