@@ -10,6 +10,7 @@ import {
 } from '../utils/config';
 import GastosMes from '../components/GastosMes';
 import CajaDiaria from '../components/CajaDiaria';
+import Mercaderia from '../components/Mercaderia';
 
 export default function Egresos() {
   const { token } = useAuth();
@@ -28,6 +29,8 @@ export default function Egresos() {
   const [tab,     setTab]     = useState('egresos'); // 'egresos' | 'reintegros'
   const [filtro,  setFiltro]  = useState(null);      // socio o 'club'
   const [pagina,  setPagina]  = useState(1);
+
+  const [seccion, setSeccion] = useState('egresos'); // 'egresos' | 'mercaderia'
 
   useEffect(() => {
     setLoading(true);
@@ -115,6 +118,16 @@ export default function Egresos() {
 
   function toggleFiltro(f) { setFiltro(x => x === f ? null : f); setPagina(1); }
 
+  if (seccion === 'mercaderia') return (
+    <div className="dashboard">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.5rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
+        <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 800 }}>🥤 Mercadería</h2>
+        <button className="btn-secondary" onClick={() => setSeccion('egresos')}>← Volver</button>
+      </div>
+      <Mercaderia />
+    </div>
+  );
+
   if (loading && !data) return <p className="loading" style={{ padding: '2rem' }}>Cargando...</p>;
   if (error)            return <p className="error"   style={{ padding: '2rem' }}>{error}</p>;
 
@@ -132,9 +145,13 @@ export default function Egresos() {
     <div className="dashboard">
 
       <div style={{ marginBottom: '1.25rem' }}>
-        <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 800 }}>⚽ Yungas Sports</h2>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.5rem', flexWrap: 'wrap' }}>
+          <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 800 }}>⚽ Yungas Sports</h2>
+          <button className="btn-secondary" onClick={() => setSeccion('mercaderia')}>🥤 Mercadería</button>
+        </div>
         <p style={{ margin: '.2rem 0 0', color: 'var(--muted)', fontSize: '.85rem' }}>Gastos del club · {SOCIOS.join(' · ')}</p>
       </div>
+
 
       <CajaDiaria />
 

@@ -79,3 +79,4 @@ CREATE TABLE IF NOT EXISTS caja_diaria (
   resumen     JSONB       NOT NULL,
   actualizado TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+

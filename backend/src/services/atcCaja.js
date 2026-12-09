@@ -15,7 +15,7 @@ const OFFSET_MS = (3 + CORTE_HORA) * 3600e3; // UTC -> día operativo
 export const PRIMER_DIA = process.env.ATC_DESDE || '2026-11-01';   // primer día a traer de ATC
 const DIAS_A_REFRESCAR = 3;                  // en cada pasada se recalculan los últimos días
 const CADA_MS = 60 * 60e3;
-const VERSION = 6;                           // subir cuando cambia el cálculo: fuerza a recalcular todos los días
+const VERSION = 7;                           // subir cuando cambia el cálculo: fuerza a recalcular todos los días
 
 const SUELDO = ['sueldo', 'adelanto'];
 const RETIRO = ['retiro', 'socio'];          // se mira antes que SUELDO
@@ -197,6 +197,12 @@ export function resumirVentas(ventas) {
       .filter(d => d.monto !== 0),
     por_cancha: Object.values(porCancha).sort((a, b) => a.cancha.localeCompare(b.cancha)),
     productos: Object.values(items).filter(i => i.monto !== 0).sort((a, b) => b.monto - a.monto),
+    // Compras de mercadería cargadas en ATC (reposición de stock), por producto
+    compras: Object.values(ventas.filter(v => v.cat === 'compra').reduce((acc, x) => {
+      const it = (acc[x.concepto] ??= { concepto: x.concepto, cantidad: 0, monto: 0 });
+      it.cantidad += x.cantidad || 0; it.monto = r0(it.monto - x.monto);
+      return acc;
+    }, {})),
   };
 }
 
