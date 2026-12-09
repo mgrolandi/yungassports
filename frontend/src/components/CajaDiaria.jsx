@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { getCajaDiaria, actualizarCajaDiaria } from '../api/egresos';
 import { fmtARS, fmtMix, todayStr, cap, labelStyle } from '../utils/config';
-import { useAlquiler, AlquilerTarjeta, AlquilerDetalle } from './AlquilerCiclo';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const DIAS  = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
@@ -39,6 +38,62 @@ function Tarjeta({ titulo, valor, sub, fondo, onClick, activa }) {
 }
 
 // Listado de los egresos del mes (de caja o fuera de caja), del más nuevo al más viejo
+// Sueldos y adelantos del mes por empleado: egresos de caja de ATC (categoría sueldo) y egresos
+// de fuera de caja con concepto empleados. En ATC el empleado sale del nombre en el concepto o comentario.
+const ALIAS_EMPLEADOS = { Ale: ['ale'], Agustin: ['agustin', 'agustín'], Elena: ['elena'], Tomy: ['tomy', 'tomi', 'tomás', 'tomas'] };
+const LETRA = 'a-z0-9áéíóúüñ';
+// Vigilancia: se paga como gasto, pero se muestra con los empleados
+const SEGURIDAD = ['vigilancia', 'vigilante', 'policia', 'policía', 'seguridad', 'adicional'];
+const esSeguridad = txt => SEGURIDAD.some(k => txt.toLowerCase().includes(k));
+const quienEs = txt => {
+  const t = txt.toLowerCase();
+  if (esSeguridad(t)) return 'Seguridad';
+  return Object.keys(ALIAS_EMPLEADOS).find(n => ALIAS_EMPLEADOS[n].some(a => new RegExp(`(^|[^${LETRA}])${a}([^${LETRA}]|$)`).test(t))) || 'Otro';
+};
+function egresosEmpleados(dias) {
+  const movs = [
+    ...dias.flatMap(d => (d.caja?.egresos_detalle || []).filter(e => e.cat === 'sueldos' || (['gastos', 'sueldos'].includes(e.cat) && esSeguridad(`${e.concepto} ${e.comentario || ''}`))).map((e, i) => ({
+      key: `${d.fecha}c${i}`, fecha: d.fecha, empleado: quienEs(`${e.concepto} ${e.comentario || ''}`),
+      texto: `${e.concepto}${e.comentario ? ` (${e.comentario})` : ''}`, de: 'Caja ATC', monto: -e.monto, monto_usd: 0 }))),
+    ...dias.flatMap(d => (d.fuera_caja || []).filter(e => !e.no_es_gasto && (e.categoria === 'empleados' || esSeguridad(e.descripcion || ''))).map(e => ({
+      key: `f${e.id}`, fecha: d.fecha, empleado: e.categoria !== 'empleados' ? 'Seguridad' : e.empleado || 'Otro',
+      texto: e.descripcion || 'Sueldo / adelanto', de: e.origen === 'club' ? `Club (${e.cuenta})` : e.socio, monto: e.monto, monto_usd: e.monto_usd || 0 }))),
+  ];
+  const por = {};
+  for (const m of movs) {
+    const x = (por[m.empleado] ??= { empleado: m.empleado, total: 0, total_usd: 0, movs: [] });
+    x.total += m.monto; x.total_usd += m.monto_usd; x.movs.push(m);
+  }
+  const lista = Object.values(por).sort((a, b) => b.total - a.total);
+  lista.forEach(x => x.movs.sort((a, b) => b.fecha.localeCompare(a.fecha)));
+  return { total: movs.reduce((s, m) => s + m.monto, 0), total_usd: movs.reduce((s, m) => s + m.monto_usd, 0), lista };
+}
+
+function ListaEmpleados({ emp }) {
+  return (
+    <div style={{ background: 'var(--surface2)', borderRadius: '1rem', padding: '.8rem 1rem', marginBottom: '.9rem' }}>
+      <p style={{ margin: '0 0 .5rem', fontSize: '.75rem', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.05em', fontWeight: 600 }}>
+        Empleados y seguridad del mes · por cada uno
+      </p>
+      {emp.lista.length === 0 && <p style={{ margin: 0, color: 'var(--muted)', fontSize: '.85rem' }}>No hay pagos a empleados este mes.</p>}
+      {emp.lista.map(x => (
+        <details key={x.empleado} style={{ borderBottom: '1px solid var(--border)', padding: '.35rem 0' }}>
+          <summary style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', gap: '.75rem', fontSize: '.9rem' }}>
+            <span><b>{x.empleado}</b> <span style={{ color: 'var(--muted)', fontSize: '.78rem' }}>· {x.movs.length} pago{x.movs.length === 1 ? '' : 's'}</span></span>
+            <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{fmtMix(x.total, x.total_usd)}</span>
+          </summary>
+          {x.movs.map(m => (
+            <div key={m.key} style={{ display: 'flex', justifyContent: 'space-between', gap: '.75rem', padding: '.25rem 0 .25rem .8rem', fontSize: '.84rem' }}>
+              <span>{fmtFechaCorta(m.fecha)} · {m.texto}<span style={{ display: 'block', fontSize: '.74rem', color: 'var(--muted)' }}>{m.de}</span></span>
+              <span style={{ whiteSpace: 'nowrap' }}>{fmtMix(m.monto, m.monto_usd)}</span>
+            </div>
+          ))}
+        </details>
+      ))}
+    </div>
+  );
+}
+
 function ListaEgresos({ tipo, dias }) {
   const filas = tipo === 'caja'
     ? dias.flatMap(d => (d.caja?.egresos_detalle || []).filter(e => e.cat !== 'retiros')
@@ -295,9 +350,7 @@ export default function CajaDiaria() {
   const [tick,    setTick]    = useState(0);
   const [abierto, setAbierto] = useState(null);
   const [trayendo, setTrayendo] = useState(false);
-  const [verAlquiler, setVerAlquiler] = useState(false);
   const [lista,   setLista]   = useState(null);   // listado de egresos abierto: 'caja' | 'fuera' | null
-  const alq = useAlquiler(token);
 
   useEffect(() => {
     getCajaDiaria(token, mes)
@@ -313,6 +366,7 @@ export default function CajaDiaria() {
   }
 
   const t = data?.totales;
+  const emp = data ? egresosEmpleados(data.dias) : null;
   return (
     <section className="section" style={{ marginBottom: '1.25rem' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '.75rem', gap: '.5rem', flexWrap: 'wrap' }}>
@@ -350,15 +404,15 @@ export default function CajaDiaria() {
           <Tarjeta titulo="Egresos fuera de caja" valor={fmtMix(t.fuera_caja, t.fuera_caja_usd)}
             fondo="linear-gradient(135deg, #f43f5e 0%, #e11d48 100%)"
             onClick={() => setLista(l => l === 'fuera' ? null : 'fuera')} activa={lista === 'fuera'} />
+          <Tarjeta titulo="Empleados" valor={fmtMix(emp.total, emp.total_usd)} sub={`${emp.lista.filter(x => !['Otro', 'Seguridad'].includes(x.empleado)).length} empleados · sueldos, adelantos y seguridad`}
+            fondo="linear-gradient(135deg, #14b8a6 0%, #0d9488 100%)"
+            onClick={() => setLista(l => l === 'empleados' ? null : 'empleados')} activa={lista === 'empleados'} />
           <Tarjeta titulo="Resultado del mes" valor={fmtARS(t.resultado)}
             sub={t.diferencias_caja ? `Diferencias de caja ${fmtARS(t.diferencias_caja)}` : 'Sin diferencias de caja'}
             fondo="linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)" />
-          {alq.data && <AlquilerTarjeta data={alq.data} abierto={verAlquiler} onClick={() => setVerAlquiler(v => !v)} />}
         </div>
 
-        {alq.error && <p className="error">{alq.error}</p>}
-        {verAlquiler && alq.data && <AlquilerDetalle data={alq.data} />}
-        {lista && <ListaEgresos tipo={lista} dias={data.dias} />}
+        {lista === 'empleados' ? <ListaEmpleados emp={emp} /> : lista && <ListaEgresos tipo={lista} dias={data.dias} />}
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(15rem, 1fr))', gap: '.6rem', marginBottom: '.9rem' }}>
           <Porciones titulo="Canchas vs cantina (lo vendido)" partes={[

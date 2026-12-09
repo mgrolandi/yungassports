@@ -64,7 +64,7 @@ function BuscarPeriodo() {
     finally { setBuscando(false); }
   }
   return (
-    <details style={{ marginTop: '.5rem' }}>
+    <details style={{ marginTop: '.5rem' }} open>
       <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Buscar por período</summary>
       <form onSubmit={buscar} style={{ display: 'flex', gap: '.4rem', alignItems: 'end', flexWrap: 'wrap', marginTop: '.4rem' }}>
         <label style={{ fontSize: '.78rem', color: 'var(--muted)' }}>Desde<br /><input type="date" value={desde} onChange={e => setDesde(e.target.value)} required /></label>
