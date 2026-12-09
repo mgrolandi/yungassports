@@ -344,7 +344,7 @@ export default function CajaDiaria() {
           <Tarjeta titulo="Cantina" valor={fmtARS(t.cantina + t.accesorios)}
             sub={t.accesorios ? `Incluye accesorios ${fmtARS(t.accesorios)}` : null}
             fondo="linear-gradient(135deg, #a855f7 0%, #9333ea 100%)" />
-          <Tarjeta titulo="Egresos de caja" valor={fmtARS(t.egresos_caja)} sub={t.retiros ? `+ retiros ${fmtARS(t.retiros)}` : null}
+          <Tarjeta titulo="Egresos de caja" valor={fmtARS(t.egresos_caja)} sub={t.retiros ? `Retiros a efectivo fuera de caja: ${fmtARS(t.retiros)} (no es gasto)` : null}
             fondo="linear-gradient(135deg, #f59e0b 0%, #d97706 100%)"
             onClick={() => setLista(l => l === 'caja' ? null : 'caja')} activa={lista === 'caja'} />
           <Tarjeta titulo="Egresos fuera de caja" valor={fmtMix(t.fuera_caja, t.fuera_caja_usd)}
